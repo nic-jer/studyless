@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  examOfCard, countsByDeck, countsByExam, newLimitForExam, forecast, reviewsPerDay, Session,
+  examOfCard, countsByDeck, countsByExam, newLimitForExam, newTodayByDeck, forecast, reviewsPerDay, Session,
 } from '../src/renderer/lib/queue.js';
 import { dayNumber, startOfDayMs } from '../src/renderer/lib/dates.js';
 import { newCardFields } from '../src/renderer/lib/scheduler.js';
@@ -530,4 +530,31 @@ describe('forecast / reviewsPerDay', () => {
     assert.deepEqual(r.map((d) => d.correct), [0, 2, 1]); // grades >= 3
     assert.equal(r[1].newCount, 1);
   });
+});
+
+test('newTodayByDeck splits an exam\'s new-card allowance across its decks like a full session does', () => {
+  const data = makeData({ maxNewPerDay: 40 });
+  data.exams[0].date = '2026-10-08'; // in 2 days: pacing asks for all 90, so the cap of 40 applies
+  data.decks.push({ id: 'dA2', name: 'Statistik 2', examId: 'eA', createdAt: 0 }, { id: 'dA3', name: 'Statistik 3', examId: 'eA', createdAt: 0 });
+  for (const deck of ['dA', 'dA2', 'dA3']) for (let i = 0; i < 30; i++) addCard(data, deck);
+  for (let i = 0; i < 5; i++) addCard(data, 'dN');
+
+  // Every deck alone could take the whole allowance...
+  const byDeck = countsByDeck(data, NOW);
+  assert.deepEqual([byDeck.dA.new, byDeck.dA2.new, byDeck.dA3.new], [30, 30, 30]);
+  // ...but together they share it, oldest cards first.
+  const split = newTodayByDeck(data, NOW);
+  assert.deepEqual(split, { dA: 30, dA2: 10, dN: 5 });
+  const byExam = countsByExam(data, NOW);
+  assert.equal(split.dA + split.dA2, byExam.eA.new);
+
+  const session = new Session(structuredClone(data), { nowMs: NOW });
+  const seen = new Set();
+  const served = {};
+  for (let i = 0; !session.finished && i < 500; i++) {
+    const c = session.current();
+    if (!seen.has(c.id)) { seen.add(c.id); served[c.deckId] = (served[c.deckId] || 0) + 1; }
+    session.answer(4, NOW);
+  }
+  assert.deepEqual(served, split);
 });

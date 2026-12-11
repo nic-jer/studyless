@@ -3,7 +3,7 @@
 // Every element leads somewhere (session, decks, exams, calendar, statistics, check-in, tasks).
 import { h } from '../lib/render.js';
 import * as store from '../lib/store.js';
-import { countsByDeck, countsByExam } from '../lib/queue.js';
+import { countsByDeck, countsByExam, newTodayByDeck } from '../lib/queue.js';
 import { dayNumber, isoFromDayNumber, formatDateDe } from '../lib/dates.js';
 import { examReadiness, readinessNow } from '../lib/readiness.js';
 import { onAppearance } from '../lib/accent.js';
@@ -82,9 +82,11 @@ function model(data, now) {
   const byExam = countsByExam(data, now);
   let due = 0; let neu = 0;
   for (const c of Object.values(byExam)) { due += c.due; neu += c.new; }
+  // Decks of one exam share its new-card allowance: count each new card for the deck it comes from, so the rows add up to the total.
+  const newToday = newTodayByDeck(data, now);
   const deckRows = data.decks.map((d) => {
-    const c = byDeck[d.id] || { due: 0, new: 0 };
-    return { deck: d, exam: deckExam(data, d), n: c.due + c.new, due: c.due, color: deckColor(data, d) };
+    const due = byDeck[d.id]?.due || 0;
+    return { deck: d, exam: deckExam(data, d), n: due + (newToday[d.id] || 0), due, color: deckColor(data, d) };
   }).filter((r) => r.n > 0).sort((a, b) => b.n - a.n || a.deck.name.localeCompare(b.deck.name));
   const exams = upcomingExams(data, now);
   const rd = readinessMap(data, exams.slice(0, 6), now);

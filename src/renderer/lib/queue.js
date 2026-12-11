@@ -125,6 +125,31 @@ export function countsByDeck(data, nowMs) {
   return decks;
 }
 
+/**
+ * New cards per deck that a session over every deck introduces today. Decks of one exam share its daily allowance,
+ * which goes to the exam's oldest new cards, as in Session. Unlike countsByDeck().new, these add up to countsByExam().new.
+ * @returns {Record<string, number>} deck id -> new cards today (decks without any are left out)
+ */
+export function newTodayByDeck(data, nowMs) {
+  const ctx = makeCtx(data, nowMs);
+  const byKey = new Map();
+  for (const c of ctx.data.cards || []) {
+    if (c.suspended || c.state !== 'new' || !ctx.deckById.has(c.deckId)) continue;
+    const key = examKeyOf(ctx, c);
+    if (!byKey.has(key)) byKey.set(key, []);
+    byKey.get(key).push(c);
+  }
+  const out = {};
+  for (const [key, list] of byKey) {
+    const taken = list
+      .map((c, i) => [c, i])
+      .sort((a, b) => (a[0].createdAt ?? 0) - (b[0].createdAt ?? 0) || a[1] - b[1])
+      .slice(0, newLimit(ctx, key));
+    for (const [c] of taken) out[c.deckId] = (out[c.deckId] || 0) + 1;
+  }
+  return out;
+}
+
 /** Per-exam counts (key = exam id, or 'none' for decks without exam). Same fields as countsByDeck. */
 export function countsByExam(data, nowMs) {
   const ctx = makeCtx(data, nowMs);

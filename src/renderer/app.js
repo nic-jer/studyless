@@ -2,7 +2,7 @@
 // shortcuts, theme + style, day rollover. Shell per style: Graphit = 44 px title bar + narrow sidebar,
 // Aurora = two floating glass panels, Bento = navigation pill on top. Mobile: bottom navigation.
 import * as store from './lib/store.js';
-import { Session, PracticeSession, countsByDeck } from './lib/queue.js';
+import { Session, PracticeSession, countsByExam } from './lib/queue.js';
 import { dayNumber, startOfDayMs } from './lib/dates.js';
 import { h, isMod } from './lib/render.js';
 import { nav, icon, closeTopDialog, hasDialog, hasPopup, toast, logoMark, kbd, emptyState, segmented } from './views/ui.js';
@@ -186,7 +186,7 @@ function renderSidebar() {
   paintCheckinNav(data);
   const now = Date.now();
   try {
-    const due = Object.values(countsByDeck(data, now)).reduce((s, c) => s + c.due + c.new, 0);
+    const due = Object.values(countsByExam(data, now)).reduce((s, c) => s + c.due + c.new, 0);
     setBadge('today', due ? (due > 999 ? '999+' : String(due)) : '');
   } catch { setBadge('today', ''); }
   const open = (data.todos || []).filter((x) => !x.completed).length;
