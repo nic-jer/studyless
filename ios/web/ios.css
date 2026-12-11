@@ -1,0 +1,866 @@
+/* iOS-specific layout, typography, and native-shell polish layered on top of the Studyless web renderer. */
+
+/* Typography (All screens): switch UI chrome to SF Pro while keeping Newsreader, Geist Mono, and Instrument Sans.
+   Upstream: src/renderer/tokens.css:17 */
+:root {
+  --font-geist: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+}
+
+/* Touch interactions (All screens): suppress WebKit tap flash, callouts on chrome, desktop scrollbars, and outer bounce.
+   Upstream: src/renderer/styles.css:9,20,32-36,128,500,541,582 */
+html,
+body {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+
+.selectable,
+.selectable *,
+input,
+textarea {
+  -webkit-touch-callout: default;
+}
+
+/* No scroll indicators at all: on a phone they only flash over the content. iOS ignores width: 0 here. */
+* {
+  scrollbar-width: none;
+}
+
+::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.content,
+.session-main,
+.dlg-body,
+.pal-list {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+}
+
+/* Hover and press states (All screens): disable sticky hover on touch and add immediate :active feedback.
+   Upstream: src/renderer/styles/v34.css:61,100,115,128,133,242,269,275,398;
+   src/renderer/styles/screens.css:19,192,259; src/renderer/styles.css:226,251,441,954,960,1030-1031,1225,1240 */
+@media (hover: none) {
+  .g2-metric:hover,
+  .g2-deck:hover,
+  .g2-exam:hover,
+  .g2-ev:hover,
+  .g2-todo:hover,
+  .dk2-ghead:hover,
+  .ex-row:hover,
+  button.sx-row:hover,
+  button.td-row:hover,
+  .list-row:hover,
+  .btn:not(.primary):not(.dark):not(.soft):not(.danger-solid):hover,
+  .icon-btn:hover,
+  .cal-row:hover,
+  .ag-litem:hover,
+  .hard-row:hover,
+  .mc-day:hover {
+    background: transparent;
+    transform: none;
+  }
+
+  .g2-metric:hover {
+    background: var(--tile);
+  }
+
+  /* Elements whose resting background is not transparent keep it. */
+  .dk2-card:hover {
+    transform: none;
+  }
+
+  [data-style="bento"] .dk2-card:hover {
+    background: var(--surface-2);
+  }
+
+  [data-style="bento"] .tb-actions .icon-btn:hover {
+    background: var(--glass);
+  }
+
+  .ex-item.open .ex-row:hover {
+    background: var(--hover);
+  }
+
+  .mc-day.exam:hover {
+    background: color-mix(in srgb, var(--c) 16%, var(--surface));
+  }
+
+  .ag-cal-edit,
+  .hard-row > svg,
+  .dk2-menu {
+    opacity: 1;
+  }
+
+  .card-row:has(.cr-star.on):not(:hover):not(:focus-within) .cr-actions > :not(.cr-star) {
+    visibility: visible;
+  }
+}
+
+.g2-deck:active,
+.g2-exam:active,
+.g2-ev:active,
+.g2-todo:active,
+.dk2-ghead:active,
+.ex-row:active,
+button.sx-row:active,
+button.td-row:active,
+.list-row:active,
+.pal-item:active,
+.mobile-more button:active,
+.menu-item:active,
+.cal-row:active,
+.ag-litem:active,
+.hard-row:active {
+  background: var(--hover-strong) !important;
+  transition-duration: 0ms;
+}
+
+.g2-metric:active,
+.dk2-card:active {
+  transform: scale(0.985);
+  background: color-mix(in oklab, var(--tile) 93%, var(--ink)) !important;
+  transition-duration: 50ms;
+}
+
+/* Desktop shortcuts (Decks, Suche, Einstellungen, iPad): hide Ctrl/Esc badges and shortcut list on touch.
+   Upstream: src/renderer/styles.css:256,546-550; src/renderer/styles/refresh.css:10; src/renderer/views/settings.js:214 */
+@media (pointer: coarse), (max-width: 768px) {
+  .kbd,
+  .btn .hint,
+  .btn.primary .hint,
+  .set-section:has(.kbd) {
+    display: none !important;
+  }
+
+  .pal-item.hl,
+  .pal-item.hl.cmd {
+    background: transparent;
+  }
+
+  .pal-item.hl.cmd .pal-glyph {
+    background: var(--hover-strong);
+    color: var(--ink-2);
+  }
+}
+
+/* Dark mode elevation (Graphit dark — Decks, Dialogs, Suche, Mehr): separate nested surfaces from primary tiles.
+   Upstream: src/renderer/tokens.css:70-72; src/renderer/styles/v34.css:308 */
+[data-style="graphit"][data-theme="dark"] {
+  --tile: #141417;
+  --surface: #1B1B1F;
+  --surface-2: #1C1C20;
+  --surface-3: #242429;
+}
+
+[data-style="graphit"][data-theme="dark"] .dk2-card {
+  background: var(--surface-2);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+/* Study session grade gap (Lernsitzung): v34.css (.g2 { gap: var(--s-5); }) overrides .grade-btn gap on Falsch.
+   Upstream: src/renderer/styles/v34.css:54 vs src/renderer/styles.css:640,653 */
+.grade-btn.g2 {
+  gap: 3px;
+}
+
+/* Suche cancel button (Suche): hidden on desktop where Esc badge is shown; shown on touch/iPhone.
+   Upstream: src/renderer/views/search.js:105; src/renderer/styles.css:537-538 */
+.pal-input input {
+  min-width: 0;
+}
+
+.ios-pal-cancel {
+  display: none;
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: var(--accent-text);
+  font-size: 16px;
+  font-weight: 500;
+  padding: 0 4px;
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+@media (pointer: coarse), (max-width: 768px) {
+  .ios-pal-cancel {
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+@media (max-width: 768px) {
+  /* Full-bleed canvas (iPhone, all tabbed screens): drop desktop inset panel gutter so cards lift off --bg.
+     Upstream: src/renderer/styles/v34.css:23-25; src/renderer/styles.css:1422-1423 */
+  [data-style="graphit"] .shell,
+  [data-style="aurora"] .shell {
+    padding: 0;
+  }
+
+  [data-style="graphit"] .content {
+    background: var(--bg);
+    border: 0;
+    border-radius: 0;
+  }
+
+  [data-style="aurora"] .content {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  /* Mobile legibility minimums (iPhone, all screens): lift body and sub-labels to >= 11px iOS minimums.
+     Upstream: src/renderer/styles.css:1411,1513-1514; src/renderer/styles/refresh.css:265; src/renderer/features.css:149 */
+  [data-style] {
+    --fs-xs: 12px;
+    --fs-sm: 13px;
+    --fs-base: 15px;
+    --fs-md: 17px;
+    --h-titlebar: calc(44px + env(safe-area-inset-top));
+    --pad-page: 4px 16px 32px;
+    --pad-x: 16px;
+  }
+
+  body {
+    font-size: var(--fs-base);
+  }
+
+  .grade-btn .gl {
+    font-size: clamp(11.5px, 3.2vw, 13px);
+  }
+
+  .grade-btn .gs,
+  .ex-tl-lbl b,
+  .ci-opt-w {
+    font-size: 11px;
+  }
+
+  /* Translucent header & large title (iPhone, all tabbed screens & Deck detail): hide repeated brand, clean search icon.
+     Upstream: src/renderer/styles.css:71,78,203,767,1413-1417; src/renderer/styles/v34.css:21-22; refresh.css:26,32 */
+  .titlebar,
+  [data-style="graphit"] .titlebar,
+  [data-style="bento"] .titlebar {
+    background: color-mix(in oklab, var(--bg) 80%, transparent);
+    -webkit-backdrop-filter: blur(20px) saturate(1.8);
+    backdrop-filter: blur(20px) saturate(1.8);
+    border-bottom: 0.5px solid var(--chrome-line);
+  }
+
+  [data-style="aurora"] .titlebar {
+    background: color-mix(in oklab, var(--bg) 68%, transparent);
+    -webkit-backdrop-filter: blur(20px) saturate(1.6);
+    backdrop-filter: blur(20px) saturate(1.6);
+    border-bottom: 0.5px solid var(--glass-line);
+  }
+
+  .tb-brand {
+    display: none !important;
+  }
+
+  [data-style="graphit"] .tb-search,
+  [data-style="aurora"] .tb-search,
+  [data-style="bento"] .tb-search {
+    width: 44px;
+    height: 44px;
+    margin-left: auto;
+    background: transparent;
+    border: 0;
+    border-radius: 50%;
+    box-shadow: none;
+    color: var(--ink);
+  }
+
+  [data-style="graphit"] .tb-search:active,
+  [data-style="aurora"] .tb-search:active,
+  [data-style="bento"] .tb-search:active {
+    background: var(--hover-strong);
+  }
+
+  .h1,
+  [data-style="graphit"] .h1 {
+    font-size: 32px;
+    font-weight: 700;
+    letter-spacing: -0.022em;
+  }
+
+  .crumbs button {
+    min-height: 44px;
+    padding: 0 8px;
+    margin-left: -8px;
+    font-size: 17px;
+    font-weight: 400;
+    color: var(--accent-text);
+  }
+
+  .crumbs button svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  /* Native tab bar & Mehr sheet (iPhone, all tabbed screens): 49pt UITabBar geometry, single-column sheet with scrim.
+     Upstream: src/renderer/styles.css:1424,1452-1477 */
+  [data-style="graphit"] .mobile-nav,
+  [data-style="aurora"] .mobile-nav {
+    min-height: calc(49px + env(safe-area-inset-bottom));
+    padding: 4px 4px env(safe-area-inset-bottom);
+    background: color-mix(in oklab, var(--surface) 78%, transparent);
+    -webkit-backdrop-filter: blur(24px) saturate(1.8);
+    backdrop-filter: blur(24px) saturate(1.8);
+    border-top: 0.5px solid var(--line);
+  }
+
+  .mobile-nav-item {
+    min-height: 45px;
+    gap: 2px;
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  .mobile-nav-item svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  [data-style="graphit"] .mobile-nav-item.active,
+  [data-style="aurora"] .mobile-nav-item.active {
+    color: var(--accent-text);
+  }
+
+  .content {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+
+  [data-style="bento"] .content {
+    padding-bottom: calc(92px + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+
+  #app:has(.mobile-more:not([hidden]))::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: calc(var(--z-nav) - 2);
+    background: var(--backdrop);
+    animation: fadeIn var(--dur-fast) ease-out both;
+  }
+
+  .mobile-more:not([hidden]) {
+    left: 12px;
+    right: 12px;
+    bottom: calc(58px + env(safe-area-inset-bottom));
+    grid-template-columns: 1fr;
+    gap: 0;
+    padding: 4px 0;
+    border-radius: 16px;
+    border: 0.5px solid var(--line);
+    overflow: hidden;
+  }
+
+  [data-style="bento"] .mobile-more:not([hidden]) {
+    bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+
+  .mobile-more button {
+    min-height: 48px;
+    padding: 0 16px;
+    gap: 12px;
+    font-size: 16px;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .mobile-more button + button {
+    border-top: 0.5px solid var(--line-row);
+  }
+
+  .mobile-more button svg {
+    color: var(--accent-text);
+  }
+
+  /* Tab bar during page transitions (iPhone, all tabbed screens): .content's view-transition-name: page layer
+     (styles.css:128,188-190) is drawn above the fixed tab bar, so the bar faded out on every tab switch.
+     Its own layer without animation keeps it in place. */
+  .mobile-nav { view-transition-name: tabbar; }
+  ::view-transition-group(tabbar) { animation: none; z-index: 1; }
+  ::view-transition-old(tabbar) { display: none; }
+  ::view-transition-new(tabbar) { animation: none; }
+
+  /* Importieren dropzone (Importieren): drop desktop drag-and-drop copy on iPhone.
+     Upstream: src/renderer/views/importScreen.js:7-12 */
+  .import-zone {
+    min-height: 220px;
+    border-style: solid;
+  }
+
+  .import-zone .iz-title,
+  .import-zone .iz-or {
+    display: none;
+  }
+
+  /* Virtual keyboard ergonomics (iPhone, input screens): hide fixed tab bar while typing so it does not ride the keyboard.
+     Upstream: src/renderer/styles.css:52,1453 */
+  body.kb-open .mobile-nav,
+  body:has(
+    input:focus:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+    textarea:focus,
+    [contenteditable="true"]:focus
+  ) .mobile-nav {
+    display: none;
+  }
+
+  body.kb-open .content,
+  body:has(
+    input:focus:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+    textarea:focus,
+    [contenteditable="true"]:focus
+  ) .content {
+    padding-bottom: 16px;
+  }
+
+  /* Form inputs (Einstellungen, Aufgaben, Suche): keep >= 16px font to prevent WKWebView auto-zoom on focus.
+     Upstream: src/renderer/styles.css:271,365,1411; src/renderer/styles/v34.css:327 */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  textarea,
+  select,
+  .input.sm,
+  .stepper input,
+  .tq-date {
+    font-size: 16px;
+  }
+
+  .stepper input {
+    min-height: 44px;
+  }
+
+  /* Touch targets >= 44pt (All iPhone screens): expand hit areas for small interactive controls.
+     Upstream: src/renderer/styles.css:317,363,834,840,1430,1492; v34.css:86,261,275,388,400; refresh.css:146 */
+  .btn.sm,
+  .seg-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .dk2-learn,
+  .dk2-star {
+    min-height: 44px;
+    height: auto;
+  }
+
+  .g2-link {
+    min-height: 44px;
+    padding-inline: 8px;
+    margin-block: -9px;
+  }
+
+  .s-star {
+    width: 44px;
+    height: 44px;
+  }
+
+  .stepper button {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+  }
+
+  .accent-swatch,
+  .accent-custom {
+    width: 44px;
+    height: 44px;
+  }
+
+  .accent-auto {
+    min-height: 44px;
+    padding: 0 12px;
+  }
+
+  .mc-day {
+    min-height: 44px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+  }
+
+  .mc-day.today {
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+    margin: 4px auto;
+    border-radius: 50%;
+  }
+
+  .switch::before {
+    content: "";
+    position: absolute;
+    inset: -12px -4px;
+  }
+
+  .assistant-chat-tab {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .assistant-chat-close {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* Study session (Lernsitzung): elevated card, frosted bottom dock, gap above grade buttons, fitted diagram image.
+     Upstream: src/renderer/styles.css:590,604-605,608,636,1497,1504-1510; src/renderer/views/session.js:121 */
+  .session-bar,
+  [data-style="bento"] .session-bar {
+    padding: env(safe-area-inset-top) 16px 0 10px !important;
+  }
+
+  [data-style="graphit"] .study-card {
+    background: var(--tile);
+    border-color: var(--tile-line);
+    box-shadow: var(--tile-shadow);
+    margin-bottom: var(--s-2);
+  }
+
+  .sc-front {
+    padding: 24px 20px 20px;
+  }
+
+  .sc-back {
+    padding: 20px 20px 24px;
+  }
+
+  .sc-divider {
+    margin-inline: 20px;
+  }
+
+  .f-text {
+    font-size: clamp(21px, 5.6vw, 25px);
+    line-height: 1.38;
+  }
+
+  .b-text {
+    font-size: clamp(18px, 4.8vw, 20px);
+    line-height: 1.52;
+  }
+
+  .cardtext img {
+    max-height: min(34vh, 280px);
+  }
+
+  .s-controls {
+    background: color-mix(in oklab, var(--bg) 86%, transparent);
+    -webkit-backdrop-filter: blur(18px) saturate(1.3);
+    backdrop-filter: blur(18px) saturate(1.3);
+    border-top: 0.5px solid var(--line-soft);
+    padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
+    margin-inline: -12px;
+  }
+
+  [data-style="aurora"] .s-controls {
+    background: color-mix(in oklab, var(--bg) 62%, transparent);
+  }
+
+  .grade-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .flip-btn {
+    position: relative;
+    min-height: 34px;
+    border-radius: var(--r-btn);
+    background: transparent;
+    color: var(--muted);
+  }
+
+  .flip-btn:active {
+    background: var(--hover);
+    color: var(--ink);
+  }
+
+  .flip-btn::before {
+    content: "";
+    position: absolute;
+    inset: -5px -4px;
+  }
+
+  /* Segmented controls & search inputs (Decks, Deck detail, Statistik, Einstellungen): equal segments or horizontal scroll.
+     Upstream: src/renderer/styles.css:302-304,1433; src/renderer/styles/v34.css:235-236 */
+  .seg {
+    width: 100%;
+  }
+
+  .seg .seg-btn {
+    flex: 1 1 0;
+    min-height: 36px;
+    padding: 0 8px;
+  }
+
+  .toolbar .seg {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .toolbar .seg::-webkit-scrollbar {
+    display: none;
+  }
+
+  .toolbar .seg .seg-btn {
+    flex: 0 0 auto;
+    padding: 0 12px;
+  }
+
+  .dk2-tools .search,
+  .toolbar .search {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  /* Deck detail rows (Deck detail): move vertical 4-icon action stack into a compact horizontal footer row.
+     Upstream: src/renderer/styles.css:1111-1114 */
+  .card-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px 12px;
+    padding: 14px 16px 10px;
+  }
+
+  .card-row .cr-text,
+  .card-row .cr-text.back {
+    grid-column: 1 / -1;
+    font-size: 15px;
+  }
+
+  .card-row .cr-meta {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .card-row .cr-actions {
+    grid-column: 2;
+    grid-row: auto;
+    flex-direction: row;
+    gap: 0;
+    margin-right: -10px;
+    opacity: 1;
+  }
+
+  /* Heatmap & Kalender toolbar (Statistik, Kalender): readable horizontal heatmap scroll and single-line date header.
+     Upstream: src/renderer/styles.css:1007-1008,1180-1181; src/renderer/styles/screens.css:280 */
+  .sx-page .heat-wrap {
+    justify-content: flex-start;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 4px;
+  }
+
+  .chart.heat {
+    width: auto;
+    min-width: 520px;
+    max-width: none;
+    height: auto;
+  }
+
+  .subnav {
+    padding: 8px 16px 0;
+  }
+
+  .ag-toolbar {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  .ag-label {
+    font-size: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Dialogs & Suche sheets (Overlays): native sheet radii, grabber handle, and search sheet height.
+     Upstream: src/renderer/styles.css:491,534-541,1480,1484-1485 */
+  .backdrop {
+    overscroll-behavior: contain;
+  }
+
+  .dialog {
+    position: relative;
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.22), 0 0 0 0.5px var(--line);
+    padding-top: 6px;
+  }
+
+  .dialog::before {
+    content: "";
+    position: absolute;
+    top: 7px;
+    left: 50%;
+    width: 36px;
+    height: 4px;
+    margin-left: -18px;
+    border-radius: 99px;
+    background: var(--line);
+  }
+
+  .palette-wrap {
+    padding: calc(env(safe-area-inset-top) + 12px) 12px 12px;
+  }
+
+  .palette,
+  [data-style="graphit"] .palette {
+    border-radius: 18px;
+    border: 0.5px solid var(--line);
+    max-height: calc(100dvh - env(safe-area-inset-top) - 24px);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .pal-list {
+    max-height: none;
+    flex: 1;
+  }
+}
+
+@media (max-width: 560px) {
+  /* Heute header & metrics (Heute): stack greeting above balanced action buttons and unwrap metric subtitles.
+     Upstream: src/renderer/styles/refresh.css:262-264; src/renderer/styles/v34.css:67 */
+  .td-graphit .page-head {
+    flex-wrap: wrap;
+  }
+
+  .td-graphit .page-head > div:first-child {
+    min-width: 100%;
+  }
+
+  .td-graphit .head-actions {
+    width: 100%;
+  }
+
+  .td-graphit .head-actions .btn {
+    flex: 1 1 0;
+  }
+
+  .td-graphit .head-actions .btn:not(.primary) {
+    background: var(--tile);
+    border-color: var(--tile-line);
+  }
+
+  .g2-sub {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    line-height: 1.3;
+  }
+
+  /* Decks course heading (Decks): avoid truncating course titles on narrow screens.
+     Upstream: src/renderer/styles/v34.css:248 */
+  .dk2-gtitle b.ellip {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+}
+
+@media (prefers-contrast: more) and (max-width: 768px) {
+  /* High-contrast fallback (Tab bar): use opaque surface when Increase Contrast is enabled.
+     Upstream: src/renderer/styles.css:1452-1457 */
+  [data-style="graphit"] .mobile-nav,
+  [data-style="aurora"] .mobile-nav {
+    background: var(--sidebar);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (min-width: 769px) {
+  /* iPad safe-area & sidebar touch targets (iPad >= 769px): clear status bar / home indicator and lift --h-nav to 44pt.
+     Upstream: src/renderer/tokens.css:42; src/renderer/styles.css:71-81,136-138,534,562-563,634 */
+  [data-style] {
+    --h-nav: 44px;
+    --h-titlebar: calc(48px + env(safe-area-inset-top));
+  }
+
+  [data-style="bento"] {
+    --h-titlebar: calc(72px + env(safe-area-inset-top));
+  }
+
+  .titlebar,
+  [data-style="bento"] .titlebar {
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .tb-search {
+    top: calc(50% + env(safe-area-inset-top) / 2);
+  }
+
+  [data-style="aurora"] .sidebar {
+    padding-top: max(14px, env(safe-area-inset-top));
+  }
+
+  .sidebar,
+  [data-style="graphit"] .sidebar {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  .content {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .session-bar,
+  [data-style="bento"] .session-bar {
+    height: auto;
+    min-height: calc(52px + env(safe-area-inset-top));
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .s-controls {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  .palette-wrap {
+    padding-top: max(12vh, calc(env(safe-area-inset-top) + 12px));
+  }
+}
+
+@media (min-width: 769px) and (max-width: 1100px) {
+  /* iPad portrait Prüfungen column (iPad Heute): free width so exam course names do not truncate.
+     Upstream: src/renderer/tokens.css:43; src/renderer/styles/v34.css:81,113,124 */
+  [data-style] {
+    --pad-page: 24px 24px 48px;
+    --pad-x: 24px;
+    --w-sidebar: 224px;
+  }
+
+  .g2-main {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+
+  .g2-exam {
+    grid-template-columns: 42px minmax(0, 1fr) 40px;
+    gap: 10px;
+  }
+
+  .g2-rd .td-mini {
+    display: none;
+  }
+}
+
+/* Native SwiftUI sync screens (Einstellungen): replace web pairing overlay and web sync form inputs.
+   Upstream: web/index.html + src/renderer/views/settings.js:201-204 */
+#web-pairing {
+  display: none !important;
+}
+
+#settings-sync .panel > .set-row:not(.ios-sync-row) {
+  display: none !important;
+}

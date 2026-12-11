@@ -1,6 +1,25 @@
 'use strict';
 const crypto = require('node:crypto');
+const { spawnSync } = require('node:child_process');
 const { openDatabase, tokenHash } = require('./server');
+
+// Link for the iOS app. The token sits in the fragment, which is never sent to a server.
+function pairLink(token, env = process.env) {
+  let url;
+  try { url = new URL(env.SYNC_URL); } catch { return null; }
+  if (url.protocol !== 'https:') return null;
+  const server = /^\/(dashboard(\/.*)?)?$/i.test(url.pathname) ? url.origin : url.href.replace(/\/+$/, '');
+  return `studyless://pair?server=${encodeURIComponent(server)}#token=${token}`;
+}
+
+function printToken(id, token) {
+  process.stdout.write(`Device: ${id}\nToken (shown once): ${token}\n`);
+  const link = pairLink(token);
+  if (!link) return;
+  process.stdout.write(`iOS: ${link}\n`);
+  // Via stdin: arguments are visible to other users in the process list.
+  spawnSync('qrencode', ['-t', 'ANSIUTF8'], { input: link, stdio: ['pipe', 'inherit', 'inherit'] });
+}
 
 function dbFromEnv(env = process.env) {
   if (!env.SYNC_DB_PATH) throw new Error('Set SYNC_DB_PATH first');
@@ -44,10 +63,10 @@ if (require.main === module) {
     const [command, id, ...rest] = process.argv.slice(2);
     if (command === 'provision') {
       const token = provision(id, rest.join(' '));
-      process.stdout.write(`Device: ${id}\nToken (shown once): ${token}\n`);
+      printToken(id, token);
     } else if (command === 'rotate') {
       const token = rotate(id, rest.join(' '));
-      process.stdout.write(`Device: ${id}\nToken (shown once): ${token}\n`);
+      printToken(id, token);
     } else if (command === 'revoke') { revoke(id); process.stdout.write(`Revoked: ${id}\n`); }
     else if (command === 'list') process.stdout.write(`${JSON.stringify(list(), null, 2)}\n`);
     else throw new Error('Usage: node cli.js provision <device-id> <name> | rotate <device-id> <name> | revoke <device-id> | list');

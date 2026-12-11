@@ -1,0 +1,10 @@
+// Shared build settings. Put your own values in Local.xcconfig next to this file (not in git):
+//   PRODUCT_BUNDLE_IDENTIFIER = com.yourname.studyless
+//   DEVELOPMENT_TEAM = ABCDE12345
+//   STUDYLESS_DEFAULT_SERVER_URL = https:/$()/your-server.your-tailnet.ts.net:8443
+// In .xcconfig files `//` starts a comment, so `$()` separates the two slashes of the URL.
+PRODUCT_BUNDLE_IDENTIFIER = com.example.studyless
+DEVELOPMENT_TEAM =
+STUDYLESS_DEFAULT_SERVER_URL =
+
+#include? "Local.xcconfig"

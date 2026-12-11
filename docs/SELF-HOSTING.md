@@ -82,6 +82,10 @@ Check it: `curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8787/v1/hea
 - **Desktop app:** enter `https://<machine-name>.<tailnet-name>.ts.net:8443` and the token
   in the first-start setup or in **Einstellungen → Synchronisation**. The token is encrypted with
   the operating system's keychain and stored only on this device.
+- **iPhone / iPad app:** set `SYNC_URL=https://<machine-name>.<tailnet-name>.ts.net:8443` when
+  running `cli.js provision` (or `rotate`) to print an `iOS: studyless://pair?...` link (and a
+  terminal QR code if `qrencode` is installed), then open the link on your phone or paste the
+  address and token in the app.
 - **Phone / browser:** with Tailscale running, open
   `https://<machine-name>.<tailnet-name>.ts.net:8443/dashboard/` and paste a token you
   provisioned for it, for example `provision web-phone "Phone"`. You can add it to the home screen.

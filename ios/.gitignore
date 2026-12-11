@@ -1,0 +1,8 @@
+Studyless/www/
+Studyless.xcodeproj/project.xcworkspace/xcuserdata/
+xcuserdata/
+*.xcuserstate
+DerivedData/
+Studyless.xcodeproj/
+Local.xcconfig
+build/
