@@ -1,0 +1,42 @@
+// English strings of the focus mode and the Lernzeit page (strand F). Loaded by lib/i18n.js when English is active.
+export default {
+  // focus mode
+  'Fokusmodus': 'Focus mode', 'Bereit': 'Ready', 'Wartet': 'Waiting', 'Läuft': 'Running', 'Starten': 'Start',
+  'Überspringen': 'Skip', 'Notiz': 'Note', 'Notizen': 'Notes', 'speichern': 'save', 'schliessen': 'close',
+  'Gedanke, Frage, To-do …': 'Thought, question, to-do …', 'Woran arbeitest du?': 'What are you working on?',
+  'Bearbeiten': 'Edit', 'OK': 'OK', 'Aufgabe': 'Task', 'Fensterwechsel': 'Window switches', 'Wechsel': 'switches',
+  'Gedanken parken': 'Park a thought', 'Geräusch': 'Sound', 'Geräusch aus': 'Sound off', 'Vollbild': 'Full screen',
+  'Vollbild (F)': 'Full screen (F)', 'Zurück zur Lernzeit (Esc)': 'Back to study time (Esc)', 'Fokusmodus verlassen': 'Leave focus mode',
+  'Aus': 'Off', 'Regen': 'Rain', 'Brown Noise': 'Brown noise', 'Rosa Rauschen': 'Pink noise', 'Weisses Rauschen': 'White noise',
+  'Lautstärke leise': 'Volume low', 'Lautstärke mittel': 'Volume medium', 'Lautstärke laut': 'Volume high',
+  'Mit dem Timer pausieren': 'Pause with the timer', 'Dunkle Bühne': 'Dark stage', 'Geräusch: aus': 'Sound: off',
+  'Geräusch: Regen': 'Sound: rain', 'Geräusch: Brown Noise': 'Sound: brown noise', 'Geräusch: Rosa Rauschen': 'Sound: pink noise',
+  'Geräusch: Weisses Rauschen': 'Sound: white noise', 'aktiv': 'active', 'Fokus': 'Focus',
+  // Lernzeit
+  'Zeiten': 'Times', 'Runden': 'Rounds', 'Heute': 'Today', 'Diese Woche': 'This week', 'Sessions': 'Sessions', 'Session': 'Session',
+  'diese Woche': 'this week', 'Geplant': 'Planned', 'Autoplan': 'Autoplan', 'Abendritual': 'Evening ritual', 'Geplant von': 'Planned by',
+  'Läuft, bis du beendest. Pausen zählen nicht.': 'Runs until you finish. Breaks do not count.', 'Stoppuhr, ohne Pausen': 'Stopwatch, without breaks', 'im Kalender': 'in the calendar',
+  'Notizen aus dem Fokusmodus': 'Notes from focus mode', 'Session abschliessen': 'Finish session', 'Weiterlernen': 'Keep studying',
+  'Es läuft bereits ein Timer.': 'A timer is already running.', 'Termine im primären Kalender': 'Events in the primary calendar',
+};
+export const patterns = [
+  [/^(\d+) Fensterwechsel$/, '$1 window switches'],
+  [/^(\d+) Fensterwechsel in Fokusphasen$/, '$1 window switches during focus'],
+  [/^Pomodoro (\d+) \/ (\d+)$/, 'Pomodoro $1 / $2'],
+  [/^Fokus, Runde (\d+) \/ (\d+)$/, 'Focus, round $1 / $2'],
+  [/^Pause, Runde (\d+) \/ (\d+)$/, 'Break, round $1 / $2'],
+  [/^Lange Pause, Runde (\d+) \/ (\d+)$/, 'Long break, round $1 / $2'],
+  [/^(Fokus|Pause|Lange Pause), (\d+) \/ (\d+)$/, (m, p, a, b) => `${{ Fokus: 'Focus', Pause: 'Break', 'Lange Pause': 'Long break' }[p]}, ${a} / ${b}`],
+  [/^Runde (\d+) \/ (\d+)$/, 'Round $1 / $2'],
+  [/^Gelernt (.+), Ende (.+)$/, 'Studied $1, ends $2'],
+  [/^Gelernt (.+)$/, 'Studied $1'],
+  [/^Beginn (.+)$/, 'Started $1'],
+  [/^Seit (.+)$/, 'Since $1'],
+  [/^Jetzt (.+)$/, 'Now $1'],
+  [/^Ende (.+)$/, 'Ends $1'],
+  [/^(\d+) Min\. Fokus, (\d+) Min\. Pause, (\d+) Runden$/, '$1 min focus, $2 min break, $3 rounds'],
+  [/^(\d+) Runden, (\d+) Min\. Pause, (\d+) Min\. lange Pause$/, '$1 rounds, $2 min break, $3 min long break'],
+  [/^(.+), durchatmen$/, '$1, breathe'],
+  [/^(Regen|Brown|Rosa|Weiss), (leise|mittel|laut)$/, (m, k, v) => `${{ Regen: 'Rain', Brown: 'Brown', Rosa: 'Pink', Weiss: 'White' }[k]}, ${{ leise: 'low', mittel: 'medium', laut: 'high' }[v]}`],
+  [/^Geplant von (.+)\.$/, 'Planned by $1.'],
+];

@@ -1,0 +1,11 @@
+[Unit]
+Description=Nightly Studyless sync database backup
+
+[Timer]
+OnCalendar=*-*-* 03:17:00
+Persistent=true
+RandomizedDelaySec=15m
+Unit=studyless-sync-backup.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,99 @@
+/* Studyless 3.0 · image occlusion (study view, thumbnail, editor). Tokens only: docs/DESIGN-3.0.md. */
+
+/* ---- study view ---- */
+.occ-view { --occ-cover: color-mix(in oklab, var(--muted) 64%, var(--bg)); --occ-cover-line: color-mix(in oklab, var(--ink) 28%, transparent); display: flex; flex-direction: column; align-items: center; gap: var(--s-3); width: 100%; min-width: 0; }
+.occ-title { align-self: flex-start; font-size: var(--fs-md); font-weight: 500; color: var(--ink); line-height: 1.35; }
+.occ-stage { display: flex; justify-content: center; width: 100%; min-width: 0; }
+.occ-stage.loading { aspect-ratio: var(--ar, 4 / 3); max-height: 60dvh; }
+.occ-skel { width: 100%; height: 100%; }
+.occ-skel i { height: 100%; min-height: 160px; border-radius: var(--r-2); }
+.occ-img { position: relative; display: inline-block; line-height: 0; max-width: 100%; border-radius: var(--r-2); overflow: hidden; background: var(--surface-3); }
+.occ-bg { display: block; max-width: 100%; max-height: min(60dvh, 640px); width: auto; height: auto; user-select: none; -webkit-user-drag: none; }
+.occ-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.occ-svg * { vector-effect: non-scaling-stroke; }
+.occ-cover { fill: var(--occ-cover); stroke: var(--occ-cover-line); stroke-width: 1; transform-box: fill-box; transform-origin: center; }
+.occ-cover.target { fill: color-mix(in oklab, var(--accent) 36%, var(--occ-cover)); }
+.occ-cover.is-open { fill-opacity: 0; stroke-opacity: 0; }
+.occ-ring { fill: none; stroke: var(--accent); stroke-width: 2.5; }
+.occ-extra { align-self: stretch; text-align: center; animation: backIn var(--dur-settle) var(--ease-settle) both; }
+.occ-extra .b-text { margin-top: var(--s-1); }
+.occ-stage .state { width: 100%; padding: var(--s-6) var(--s-4); }
+.occlusion-host { padding: var(--s-5); }
+
+/* ---- thumbnail (card browser) ---- */
+.occ-thumb { position: relative; display: inline-block; flex: none; height: 40px; aspect-ratio: var(--ar, 4 / 3); max-width: 96px; border-radius: var(--r-1); overflow: hidden; background: var(--surface-3); line-height: 0; }
+.occ-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.occ-thumb .occ-svg { position: absolute; inset: 0; }
+.occ-thumb .occ-ring { stroke-width: 1.5; }
+.occ-thumb.missing { border: 1px dashed var(--line); }
+
+/* ---- editor dialog ---- */
+.dialog.occ-dlg { width: min(1240px, 100%) !important; height: calc(100dvh - 2 * var(--s-6)); max-height: none; }
+.occ-dlg .dlg-body { padding: 0; gap: 0; overflow: hidden; flex: 1; min-height: 0; border-top: 1px solid var(--line-soft); }
+.occ-dlg .dlg-body > * { flex: 1; min-height: 0; }
+.occ-dlg .dlg-head { padding-bottom: var(--s-3); }
+.occ-count { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.occ-ed { display: grid; grid-template-columns: minmax(0, 1fr) 280px; min-height: 0; }
+.occ-ed [hidden] { display: none !important; }
+.occ-work { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); min-height: 0; min-width: 0; }
+.occ-tools { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-2) var(--s-3); border-right: 1px solid var(--line-soft); overflow-y: auto; }
+.occ-grp { display: flex; flex-direction: column; gap: var(--s-1); padding-bottom: var(--s-2); border-bottom: 1px solid var(--line-soft); }
+.occ-grp:last-child { border-bottom: 0; padding-bottom: 0; }
+.occ-grp.only-small { display: none; }
+.occ-btn { width: var(--h-ctl-sm); height: var(--h-ctl-sm); }
+.occ-btn:disabled { opacity: .35; pointer-events: none; }
+.occ-viewport { position: relative; display: flex; overflow: auto; min-width: 0; min-height: 0; padding: var(--s-4); background: var(--surface-2); outline: none; overscroll-behavior: contain; }
+.occ-viewport.dropping { box-shadow: inset 0 0 0 2px var(--accent); }
+.occ-viewport:focus-visible { box-shadow: inset 0 0 0 2px var(--accent-line); }
+.occ-canvas { position: relative; flex: none; margin: auto; line-height: 0; background: var(--surface-3); border-radius: var(--r-1); box-shadow: 0 0 0 1px var(--line); user-select: none; }
+.occ-canvas .occ-bg { width: 100%; height: 100%; max-width: none; max-height: none; border-radius: inherit; }
+.occ-canvas.missing .occ-bg { visibility: hidden; }
+.occ-edit-svg { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; overflow: visible; }
+.occ-empty { margin: auto; display: flex; flex-direction: column; align-items: center; gap: var(--s-2); padding: var(--s-6); text-align: center; border: 1px dashed var(--line); border-radius: var(--r-3); max-width: 420px; }
+.occ-empty .empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-2); margin-top: var(--s-2); }
+.occ-empty .kbd { vertical-align: baseline; }
+.occ-float { position: absolute; left: 50%; bottom: var(--s-4); transform: translateX(-50%); display: flex; gap: var(--s-2); padding: var(--s-2); background: var(--surface); border-radius: var(--r-pill); box-shadow: var(--shadow-pop); z-index: 2; }
+
+.occ-m { fill: color-mix(in oklab, var(--accent) 34%, transparent); stroke: var(--accent); stroke-width: 1.5; cursor: move; }
+.occ-m.grouped { stroke-dasharray: 5 3; }
+.occ-m.sel { fill: color-mix(in oklab, var(--accent) 52%, transparent); stroke: var(--ink); stroke-width: 2; }
+.occ-m.draft { fill: color-mix(in oklab, var(--accent) 20%, transparent); stroke-dasharray: 4 3; pointer-events: none; }
+.occ-gbox { fill: none; stroke: var(--accent-line); stroke-width: 1; stroke-dasharray: 2 3; pointer-events: none; }
+.occ-pill { fill: var(--accent); pointer-events: none; }
+.occ-lbl { fill: var(--on-accent); font-family: var(--font-num); font-size: 11px; font-weight: 600; pointer-events: none; }
+.occ-handle { fill: var(--accent); stroke: var(--surface); stroke-width: 1.5; }
+.occ-marquee { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none; }
+.occ-draft-line { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 4 3; pointer-events: none; }
+.occ-vertex { fill: var(--surface); stroke: var(--accent); stroke-width: 1.5; pointer-events: none; }
+.occ-vertex.first { fill: var(--accent); }
+
+.occ-side { display: flex; flex-direction: column; gap: var(--s-4); padding: var(--s-4); border-left: 1px solid var(--line-soft); overflow-y: auto; min-height: 0; }
+.occ-side .seg { width: 100%; }
+.occ-side .seg-btn { flex: 1; }
+.occ-imgbtns { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.occ-hints { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-3); margin-top: auto; font-size: var(--fs-xs); color: var(--muted); }
+.occ-hint .kbd { margin-right: var(--s-1); }
+
+@media (max-width: 768px) {
+  .occlusion-host { padding: var(--s-3); }
+  .backdrop:has(.occ-dlg) { align-items: stretch; }
+  .dialog.occ-dlg { height: 100dvh; max-height: none; border-radius: 0; padding-bottom: 0; }
+  .occ-dlg .dlg-foot { flex-wrap: nowrap; padding-bottom: calc(var(--s-3) + env(safe-area-inset-bottom)); }
+  .occ-dlg .dlg-foot .btn { flex: 0 1 auto; }
+  .occ-ed { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); position: relative; }
+  .occ-work { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .occ-tools { grid-row: 2; flex-direction: row; align-items: center; gap: var(--s-3); padding: var(--s-2) var(--s-3); border-right: 0; border-top: 1px solid var(--line-soft); overflow-x: auto; overflow-y: hidden; }
+  .occ-grp { flex-direction: row; padding: 0 var(--s-3) 0 0; border-bottom: 0; border-right: 1px solid var(--line-soft); }
+  .occ-grp:last-child { border-right: 0; padding-right: 0; }
+  .occ-grp.only-small { display: flex; }
+  .occ-btn { width: 44px; height: 44px; }
+  .occ-viewport { grid-row: 1; padding: var(--s-2); }
+  .occ-float { bottom: var(--s-3); max-width: calc(100% - var(--s-4)); }
+  .occ-side { position: absolute; left: 0; right: 0; bottom: 65px; max-height: 70%; z-index: 3; background: var(--surface); border-left: 0; border-top: 1px solid var(--line); box-shadow: var(--shadow-pop); transform: translateY(105%); visibility: hidden; transition: transform var(--dur-snappy) var(--ease-snappy), visibility 0s linear var(--dur-snappy); }
+  .occ-side.open { transform: none; visibility: visible; transition-delay: 0s; }
+  .occ-hints { display: none; }
+  .occ-dlg .dlg-foot .hint { display: none; }
+  .occ-side .btn.sm { min-height: 44px; }
+}
+@media (pointer: coarse) { .occ-btn { width: 44px; height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .occ-side { transition: none; } .occ-extra { animation: none; } }

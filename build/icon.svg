@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Studyless mark: three stacked study cards forming an S. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#18181B"/><stop offset="1" stop-color="#09090B"/></linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".4" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#fff" stop-opacity=".02"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <rect x="2" y="2" width="508" height="508" rx="114" fill="none" stroke="url(#rim)" stroke-width="4"/>
+  <path d="M138.8 233.3 L215.9 188.8 L370.0 277.8 L292.9 322.2Z" fill="#A1A1AA"/>
+  <path d="M116.1 186.0 L270.2 97.0 L347.2 141.5 L193.2 230.4Z" fill="#FAFAFA"/>
+  <path d="M164.8 370.5 L318.8 281.6 L395.9 326.0 L241.8 415.0Z" fill="#FAFAFA"/>
+</svg>

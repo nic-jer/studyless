@@ -1,0 +1,31 @@
+[Unit]
+Description=Studyless append-only sync service
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=studyless-sync
+Group=studyless-sync
+WorkingDirectory=/opt/studyless-sync
+EnvironmentFile=/etc/studyless-sync.env
+ExecStart=/usr/bin/node /opt/studyless-sync/server.js
+Restart=on-failure
+RestartSec=5s
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictNamespaces=true
+LockPersonality=true
+ReadWritePaths=/var/lib/studyless-sync
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

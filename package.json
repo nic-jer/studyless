@@ -1,0 +1,92 @@
+{
+  "name": "studyless",
+  "productName": "Studyless",
+  "version": "3.4.0",
+  "description": "Prüfungsorientierte Karteikarten-App",
+  "author": "Studyless contributors",
+  "main": "src/main/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "vendor": "node scripts/copy-vendor.js",
+    "dist": "npm run vendor && electron-builder --win nsis --x64 --publish never",
+    "dist:mac": "npm run vendor && electron-builder --mac --arm64 --publish never",
+    "icons": "node scripts/build-icons.mjs",
+    "build:web": "node scripts/build-web.mjs"
+  },
+  "devDependencies": {
+    "@fontsource-variable/geist": "^5.3.0",
+    "@fontsource-variable/geist-mono": "^5.3.0",
+    "@fontsource-variable/instrument-sans": "^5.3.0",
+    "@fontsource-variable/newsreader": "^5.3.0",
+    "electron": "^44.5.1",
+    "electron-builder": "^26.15.3",
+    "fzstd": "^0.1.1",
+    "katex": "^0.19.0",
+    "playwright-core": "^1.63.0",
+    "png-to-ico": "^3.0.2"
+  },
+  "build": {
+    "appId": "app.studyless.desktop",
+    "productName": "Studyless",
+    "copyright": "Studyless contributors",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json",
+      "!src/**/*.map"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Studyless",
+      "installerLanguages": [
+        "de_DE"
+      ],
+      "language": "1031",
+      "artifactName": "Studyless-Setup-${version}.exe",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "deleteAppDataOnUninstall": false
+    },
+    "publish": null,
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.education",
+      "icon": "build/icon-mac.png",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "darkModeSupport": true
+    },
+    "dmg": {
+      "artifactName": "Studyless-${version}-${arch}.dmg",
+      "title": "Studyless"
+    }
+  }
+}

@@ -1,0 +1,287 @@
+/* Studyless 3.0 — design tokens. The only file with literal colours.
+   Three styles (data-style: graphit | aurora | bento) x two modes (data-theme: light | dark).
+   Selectors are attribute-only (no :root) so any element carrying data-style + data-theme
+   (e.g. the previews in Einstellungen → Darstellung) gets a full, correct token set.
+   Documentation: docs/DESIGN-3.0.md. Contrast: node scripts/contrast-check.mjs */
+
+/* ------------------------------------------------------------------ constants */
+:root {
+  --c-white: #FFFFFF;
+  --c-black: #000000;
+  --c-shade: rgba(0, 0, 0, .25);
+  --hue-conic: conic-gradient(from 0deg, oklch(.7 .17 0), oklch(.7 .17 90), oklch(.7 .17 180), oklch(.7 .17 270), oklch(.7 .17 360));
+  --hue-gradient: linear-gradient(90deg, #FF0000, #FFFF00 17%, #00FF00 33%, #00FFFF 50%, #0000FF 67%, #FF00FF 83%, #FF0000);
+  /* spacing scale (px): only these steps */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px;
+  --r-pill: 999px;
+  --font-geist: Geist, -apple-system, BlinkMacSystemFont, "Segoe UI Variable", system-ui, sans-serif;
+  --font-instrument: "Instrument Sans Variable", "Instrument Sans", -apple-system, "Segoe UI Variable", system-ui, sans-serif;
+  --mono: "Geist Mono", ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+  --serif: Newsreader, Georgia, serif;
+  --h-titlebar: 44px;
+  --h-row: 44px;
+  --w-sidebar: 228px;
+  --w-assist: 400px;
+  --z-shell: 5; --z-nav: 60; --z-dialog: 100; --z-menu: 200; --z-toast: 300;
+  /* spring easings: computed by lib/motion.js at start (numeric spring simulation); these are the fallbacks */
+  --ease-snappy: cubic-bezier(.2, .9, .3, 1.05); --dur-snappy: 260ms;
+  --ease-settle: cubic-bezier(.2, .8, .2, 1); --dur-settle: 420ms;
+  --ease-celebrate: cubic-bezier(.3, 1.4, .5, 1); --dur-celebrate: 700ms;
+  --ease-out: cubic-bezier(.2, .7, .2, 1); --dur-fast: 120ms;
+  /* Aurora controls (per device, set by lib/accent.js) */
+  --aurora-intensity: .55; --aurora-speed: 28s;
+}
+
+/* ------------------------------------------------------------------ style: shape, type, density */
+[data-style="graphit"] {
+  --r-1: 4px; --r-2: 6px; --r-3: 8px; --r-4: 12px;
+  --r-btn: var(--r-2); --r-field: var(--r-2); --r-nav: var(--r-2); --r-tile: var(--r-3);
+  --font: var(--font-geist); --font-num: var(--mono); --font-display: var(--font-geist);
+  --fs-xs: 12px; --fs-sm: 13px; --fs-base: 14px; --fs-md: 16px; --fs-h1: 28px; --fs-stat: 30px; --fs-hero: 64px;
+  --fw-h1: 600; --fw-stat: 500; --ls-h1: -.025em;
+  --h-nav: 36px; --h-ctl: 36px; --h-ctl-sm: 30px;
+  --pad-page: 32px 40px 56px; --pad-x: 40px; --w-page: 1120px; --w-sidebar: 244px;
+  --tile-pad: var(--s-4);
+}
+[data-style="aurora"] {
+  --r-1: 10px; --r-2: 14px; --r-3: 20px; --r-4: 24px;
+  --r-btn: var(--r-pill); --r-field: var(--r-1); --r-nav: var(--r-1); --r-tile: var(--r-2);
+  --font: var(--font-geist); --font-num: var(--font-geist); --font-display: var(--font-geist);
+  --fs-xs: 11px; --fs-sm: 12px; --fs-base: 14px; --fs-md: 15px; --fs-h1: 40px; --fs-stat: 48px; --fs-hero: 96px;
+  --fw-h1: 500; --fw-stat: 500; --ls-h1: -.03em;
+  --h-nav: 34px; --h-ctl: 36px; --h-ctl-sm: 30px;
+  --pad-page: 40px 48px 48px; --pad-x: 48px; --w-page: 960px;
+  --tile-pad: var(--s-5);
+}
+[data-style="bento"] {
+  --r-1: 12px; --r-2: 18px; --r-3: 26px; --r-4: 32px;
+  --r-btn: var(--r-pill); --r-field: var(--r-1); --r-nav: var(--r-pill); --r-tile: var(--r-3);
+  --font: var(--font-instrument); --font-num: var(--font-instrument); --font-display: var(--font-instrument);
+  --fs-xs: 11px; --fs-sm: 13px; --fs-base: 14px; --fs-md: 16px; --fs-h1: 30px; --fs-stat: 52px; --fs-hero: 120px;
+  --fw-h1: 600; --fw-stat: 600; --ls-h1: -.02em;
+  --h-nav: 34px; --h-ctl: 40px; --h-ctl-sm: 32px;
+  --pad-page: 24px 28px 48px; --pad-x: 28px; --w-page: 1180px;
+  --tile-pad: var(--s-5);
+}
+
+/* ------------------------------------------------------------------ colour: six combinations
+   Text tokens are literal (checked by scripts/contrast-check.mjs on --bg, --sidebar, --surface, --tile). */
+[data-style="graphit"][data-theme="dark"] {
+  --bg: #09090B; --sidebar: #09090B; --titlebar: #09090B; --surface: #17171B; --surface-2: #131316; --surface-3: #1A1A1E; --field: #131316;
+  --panel: #0E0E11; --panel-line: rgba(255, 255, 255, .06);
+  --tile: #131316; --tile-line: rgba(255, 255, 255, .07); --tile-shadow: inset 0 1px 0 rgba(255, 255, 255, .03);
+  --gx-grid: rgba(255, 255, 255, .045); --gx-seg-off: rgba(255, 255, 255, .07);
+  --hero: #0B0B0C; --hero-ink: #E6E6EA; --hero-muted: #9A9AA4;
+  --line: rgba(255, 255, 255, .08); --line-soft: rgba(255, 255, 255, .06); --line-row: rgba(255, 255, 255, .05); --chrome-line: rgba(255, 255, 255, .05);
+  --ink: #E6E6EA; --ink-2: #C9C9D0; --muted: #9A9AA4; --faint: #8A8A94; --ink-strong: #F2F2F4;
+  --hover: rgba(255, 255, 255, .04); --hover-strong: rgba(255, 255, 255, .07); --nav-active: rgba(255, 255, 255, .06);
+  --track: rgba(255, 255, 255, .07); --btn-border: rgba(255, 255, 255, .1); --field-border: rgba(255, 255, 255, .08);
+  --danger: #F2938A; --danger-soft: rgba(242, 147, 138, .12); --warn: #EBAA62; --warn-soft: rgba(235, 170, 98, .12); --good: #5ED3A2;
+  --backdrop: rgba(0, 0, 0, .6); --scroll: rgba(255, 255, 255, .12); --scroll-hover: rgba(255, 255, 255, .24);
+  --shadow-pop: 0 16px 40px -12px rgba(0, 0, 0, .7), 0 0 0 1px rgba(255, 255, 255, .06);
+  --shadow-dlg: 0 40px 100px -30px rgba(0, 0, 0, .9), 0 0 0 1px rgba(255, 255, 255, .06);
+  --shadow-float: 0 10px 30px -12px rgba(0, 0, 0, .8);
+  --glass: var(--bg); --glass-side: var(--sidebar); --glass-line: transparent; --glass-blur: none; --glass-shadow: none;
+  --titlebar-overlay: #09090B; --titlebar-symbol: #C9C9D0;
+  color-scheme: dark;
+}
+[data-style="graphit"][data-theme="light"] {
+  --bg: #F0F0F2; --sidebar: #F0F0F2; --titlebar: #F0F0F2; --surface: #FFFFFF; --surface-2: #F6F6F7; --surface-3: #EDEDEF; --field: #FFFFFF;
+  --panel: #FFFFFF; --panel-line: rgba(0, 0, 0, .07);
+  --tile: #FFFFFF; --tile-line: rgba(0, 0, 0, .08); --tile-shadow: 0 1px 2px rgba(0, 0, 0, .03);
+  --gx-grid: rgba(0, 0, 0, .05); --gx-seg-off: rgba(0, 0, 0, .08);
+  --hero: #FCFCFC; --hero-ink: #161618; --hero-muted: #5E5E64;
+  --line: rgba(0, 0, 0, .09); --line-soft: rgba(0, 0, 0, .065); --line-row: rgba(0, 0, 0, .055); --chrome-line: rgba(0, 0, 0, .07);
+  --ink: #161618; --ink-2: #3A3A3E; --muted: #5E5E64; --faint: #6A6A70; --ink-strong: #000000;
+  --hover: rgba(0, 0, 0, .04); --hover-strong: rgba(0, 0, 0, .07); --nav-active: rgba(0, 0, 0, .06);
+  --track: rgba(0, 0, 0, .08); --btn-border: rgba(0, 0, 0, .12); --field-border: rgba(0, 0, 0, .12);
+  --danger: #B42318; --danger-soft: rgba(180, 35, 24, .08); --warn: #9A4D00; --warn-soft: rgba(154, 77, 0, .09); --good: #0F7A50;
+  --backdrop: rgba(10, 10, 12, .32); --scroll: rgba(0, 0, 0, .16); --scroll-hover: rgba(0, 0, 0, .3);
+  --shadow-pop: 0 12px 32px -10px rgba(0, 0, 0, .18), 0 0 0 1px rgba(0, 0, 0, .06);
+  --shadow-dlg: 0 30px 80px -24px rgba(0, 0, 0, .3), 0 0 0 1px rgba(0, 0, 0, .06);
+  --shadow-float: 0 8px 24px -12px rgba(0, 0, 0, .2);
+  --glass: var(--bg); --glass-side: var(--sidebar); --glass-line: transparent; --glass-blur: none; --glass-shadow: none;
+  --titlebar-overlay: #F0F0F2; --titlebar-symbol: #3A3A3E;
+  color-scheme: light;
+}
+[data-style="aurora"][data-theme="dark"] {
+  --bg: #05060A; --sidebar: #0B0C12; --titlebar: #05060A; --surface: #12131B; --surface-2: rgba(255, 255, 255, .03); --surface-3: rgba(255, 255, 255, .05); --field: rgba(255, 255, 255, .04);
+  --tile: #0D0E15; --tile-line: rgba(255, 255, 255, .08); --tile-shadow: none;
+  --hero: #0D0E15; --hero-ink: #EEF0F7; --hero-muted: #A3A6B2;
+  --line: rgba(255, 255, 255, .08); --line-soft: rgba(255, 255, 255, .06); --line-row: rgba(255, 255, 255, .06); --chrome-line: rgba(255, 255, 255, .07);
+  --ink: #EEF0F7; --ink-2: #CACDD8; --muted: #A3A6B2; --faint: #8E919D; --ink-strong: #FFFFFF;
+  --hover: rgba(255, 255, 255, .05); --hover-strong: rgba(255, 255, 255, .08); --nav-active: rgba(255, 255, 255, .08);
+  --track: rgba(255, 255, 255, .08); --btn-border: rgba(255, 255, 255, .12); --field-border: rgba(255, 255, 255, .1);
+  --danger: #F59A90; --danger-soft: rgba(245, 154, 144, .12); --warn: #EFB06A; --warn-soft: rgba(239, 176, 106, .12); --good: #62D8A8;
+  --backdrop: rgba(2, 3, 6, .55); --scroll: rgba(255, 255, 255, .12); --scroll-hover: rgba(255, 255, 255, .24);
+  --shadow-pop: 0 18px 50px -16px rgba(0, 0, 0, .8), 0 0 0 1px rgba(255, 255, 255, .07);
+  --shadow-dlg: 0 40px 100px -30px rgba(0, 0, 0, .9), 0 0 0 1px rgba(255, 255, 255, .08);
+  --shadow-float: 0 12px 34px -12px rgba(0, 0, 0, .8);
+  --glass: rgba(14, 15, 22, .55); --glass-side: rgba(255, 255, 255, .035); --glass-line: rgba(255, 255, 255, .07);
+  --glass-blur: blur(30px) saturate(1.6); --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 30px 80px -40px rgba(0, 0, 0, .8);
+  --aurora-base: #05060A; --aurora-l: .62; --aurora-c: .19;
+  --titlebar-overlay: rgba(0, 0, 0, 0); --titlebar-symbol: #CACDD8;
+  color-scheme: dark;
+}
+[data-style="aurora"][data-theme="light"] {
+  --bg: #F2F3F8; --sidebar: #F7F8FB; --titlebar: #F2F3F8; --surface: #FBFBFD; --surface-2: rgba(255, 255, 255, .5); --surface-3: rgba(20, 24, 40, .05); --field: rgba(255, 255, 255, .7);
+  --tile: #F7F8FB; --tile-line: rgba(20, 24, 40, .08); --tile-shadow: none;
+  --hero: #F7F8FB; --hero-ink: #15161C; --hero-muted: #565A68;
+  --line: rgba(20, 24, 40, .09); --line-soft: rgba(20, 24, 40, .07); --line-row: rgba(20, 24, 40, .07); --chrome-line: rgba(20, 24, 40, .08);
+  --ink: #15161C; --ink-2: #363946; --muted: #565A68; --faint: #626674; --ink-strong: #000000;
+  --hover: rgba(20, 24, 40, .045); --hover-strong: rgba(20, 24, 40, .08); --nav-active: rgba(255, 255, 255, .75);
+  --track: rgba(20, 24, 40, .08); --btn-border: rgba(20, 24, 40, .12); --field-border: rgba(20, 24, 40, .12);
+  --ql-slot: rgba(20, 24, 40, .26);
+  --danger: #B42318; --danger-soft: rgba(180, 35, 24, .08); --warn: #9A4D00; --warn-soft: rgba(154, 77, 0, .09); --good: #0F7A50;
+  --backdrop: rgba(30, 34, 50, .25); --scroll: rgba(20, 24, 40, .16); --scroll-hover: rgba(20, 24, 40, .3);
+  --shadow-pop: 0 18px 44px -16px rgba(30, 34, 60, .28), 0 0 0 1px rgba(20, 24, 40, .06);
+  --shadow-dlg: 0 30px 80px -24px rgba(30, 34, 60, .35), 0 0 0 1px rgba(20, 24, 40, .06);
+  --shadow-float: 0 10px 30px -14px rgba(30, 34, 60, .3);
+  --glass: rgba(255, 255, 255, .58); --glass-side: rgba(255, 255, 255, .42); --glass-line: rgba(255, 255, 255, .75);
+  --glass-blur: blur(30px) saturate(1.4); --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, .8), 0 30px 80px -40px rgba(30, 34, 60, .35);
+  --aurora-base: #F2F3F8; --aurora-l: .86; --aurora-c: .09;
+  --titlebar-overlay: rgba(0, 0, 0, 0); --titlebar-symbol: #363946;
+  color-scheme: light;
+}
+[data-style="bento"][data-theme="light"] {
+  --bg: #EDEDF0; --sidebar: #EDEDF0; --titlebar: #EDEDF0; --surface: #FFFFFF; --surface-2: #F6F6F8; --surface-3: #F0F0F2; --field: #FFFFFF;
+  --tile: #FFFFFF; --tile-line: transparent; --tile-shadow: 0 1px 0 rgba(0, 0, 0, .03);
+  --hero: var(--accent); --hero-ink: var(--on-accent); --hero-muted: var(--on-accent-muted);
+  --line: rgba(0, 0, 0, .08); --line-soft: rgba(0, 0, 0, .06); --line-row: rgba(0, 0, 0, .05); --chrome-line: rgba(0, 0, 0, .06);
+  --ink: #111111; --ink-2: #33333A; --muted: #62626C; --faint: #62626C; --ink-strong: #000000;
+  --hover: rgba(0, 0, 0, .04); --hover-strong: rgba(0, 0, 0, .07); --nav-active: #111111;
+  --track: #F0F0F2; --btn-border: rgba(0, 0, 0, .1); --field-border: rgba(0, 0, 0, .1);
+  --ql-slot: rgba(0, 0, 0, .14);
+  --danger: #B42318; --danger-soft: rgba(180, 35, 24, .08); --warn: #9A4D00; --warn-soft: rgba(154, 77, 0, .09); --good: #0F7A50;
+  --backdrop: rgba(17, 17, 17, .28); --scroll: rgba(0, 0, 0, .16); --scroll-hover: rgba(0, 0, 0, .3);
+  --shadow-pop: 0 16px 40px -14px rgba(0, 0, 0, .22), 0 0 0 1px rgba(0, 0, 0, .05);
+  --shadow-dlg: 0 30px 80px -24px rgba(0, 0, 0, .3);
+  --shadow-float: 0 8px 24px -12px rgba(0, 0, 0, .18);
+  --glass: rgba(255, 255, 255, .7); --glass-side: rgba(255, 255, 255, .7); --glass-line: rgba(255, 255, 255, .9); --glass-blur: blur(20px); --glass-shadow: 0 8px 24px -12px rgba(0, 0, 0, .18);
+  --nav-active-ink: #FFFFFF;
+  --titlebar-overlay: #EDEDF0; --titlebar-symbol: #33333A;
+  color-scheme: light;
+}
+[data-style="bento"][data-theme="dark"] {
+  --bg: #0A0A0B; --sidebar: #0A0A0B; --titlebar: #0A0A0B; --surface: #1A1A1C; --surface-2: #202023; --surface-3: #232326; --field: #202023;
+  --tile: #1A1A1C; --tile-line: transparent; --tile-shadow: none;
+  --hero: var(--accent); --hero-ink: var(--on-accent); --hero-muted: var(--on-accent-muted);
+  --line: rgba(255, 255, 255, .08); --line-soft: rgba(255, 255, 255, .06); --line-row: rgba(255, 255, 255, .05); --chrome-line: rgba(255, 255, 255, .06);
+  --ink: #F2F2F4; --ink-2: #CFCFD6; --muted: #A0A0AA; --faint: #95959F; --ink-strong: #FFFFFF;
+  --hover: rgba(255, 255, 255, .05); --hover-strong: rgba(255, 255, 255, .08); --nav-active: #F2F2F4;
+  --track: #2A2A2E; --btn-border: rgba(255, 255, 255, .1); --field-border: rgba(255, 255, 255, .1);
+  --danger: #F59A90; --danger-soft: rgba(245, 154, 144, .12); --warn: #EFB06A; --warn-soft: rgba(239, 176, 106, .12); --good: #62D8A8;
+  --backdrop: rgba(0, 0, 0, .6); --scroll: rgba(255, 255, 255, .12); --scroll-hover: rgba(255, 255, 255, .24);
+  --shadow-pop: 0 18px 44px -16px rgba(0, 0, 0, .8), 0 0 0 1px rgba(255, 255, 255, .06);
+  --shadow-dlg: 0 40px 100px -30px rgba(0, 0, 0, .9), 0 0 0 1px rgba(255, 255, 255, .06);
+  --shadow-float: 0 10px 30px -12px rgba(0, 0, 0, .8);
+  --glass: rgba(26, 26, 28, .75); --glass-side: rgba(26, 26, 28, .75); --glass-line: rgba(255, 255, 255, .08); --glass-blur: blur(20px); --glass-shadow: 0 10px 30px -12px rgba(0, 0, 0, .8);
+  --nav-active-ink: #0A0A0B;
+  --titlebar-overlay: #0A0A0B; --titlebar-symbol: #CFCFD6;
+  color-scheme: dark;
+}
+
+/* ------------------------------------------------------------------ accent presets
+   -l: on light surfaces (≥ 4.5:1 to white and to #EDEDF0, white text on it ≥ 4.5:1)
+   -d: on dark surfaces (≥ 4.5:1 to #1A1A1C, dark text on it ≥ 4.5:1) */
+:root { --accent-l: #0B7A52; --accent-d: #34D399; }
+:root[data-accent="emerald"] { --accent-l: #0B7A52; --accent-d: #34D399; }
+:root[data-accent="indigo"] { --accent-l: #4B4FD8; --accent-d: #9496FF; }
+:root[data-accent="blue"] { --accent-l: #1F62D6; --accent-d: #6EA6FF; }
+:root[data-accent="sky"] { --accent-l: #0868A8; --accent-d: #6CC4F5; }
+:root[data-accent="cyan"] { --accent-l: #0A6E8A; --accent-d: #4FD3EE; }
+:root[data-accent="teal"] { --accent-l: #08776E; --accent-d: #4FD6C8; }
+:root[data-accent="lime"] { --accent-l: #4D7508; --accent-d: #A8E05A; }
+:root[data-accent="amber"] { --accent-l: #945700; --accent-d: #F0B44C; }
+:root[data-accent="orange"] { --accent-l: #B8430F; --accent-d: #FF9466; }
+:root[data-accent="red"] { --accent-l: #C02A2E; --accent-d: #FF8A85; }
+:root[data-accent="rose"] { --accent-l: #C2335C; --accent-d: #FF8FAE; }
+:root[data-accent="magenta"] { --accent-l: #A01F8C; --accent-d: #F28AE0; }
+:root[data-accent="violet"] { --accent-l: #6A3FD6; --accent-d: #B394FF; }
+:root[data-accent="graphite"] { --accent-l: #2E2E2E; --accent-d: #DADADA; }
+:root[data-accent="white"] { --accent-l: #1A1A1C; --accent-d: #F4F4F6; }
+:root[data-accent="custom"] { --accent-l: var(--accent-src); --accent-d: var(--accent-src); }
+@supports (color: oklch(from red l c h)) {
+  /* any colour of the spectrum: lightness clamped per mode so text on and next to it stays readable */
+  :root[data-accent="custom"] {
+    --accent-l: oklch(from var(--accent-src) clamp(.36, l, .5) min(c, .2) h);
+    --accent-d: oklch(from var(--accent-src) clamp(.76, l, .88) min(c, .19) h);
+  }
+}
+/* secondary accent (lib/accent.js, per device): 'auto' = a close neighbour of the primary (same chroma, so a white or
+   grey primary stays neutral), 'preset' = light/dark pair from the preset list, 'custom' = any colour, clamped like the primary.
+   It only appears together with the primary: Aurora light, gradients, the second series of a chart, focus-mode breaks. */
+:root { --accent2-l: var(--accent-l); --accent2-d: var(--accent-d); }
+:root[data-accent2="preset"] { --accent2-l: var(--accent2-pl); --accent2-d: var(--accent2-pd); }
+:root[data-accent2="custom"] { --accent2-l: var(--accent2-src); --accent2-d: var(--accent2-src); }
+@supports (color: oklch(from red l c h)) {
+  :root, :root[data-accent2="auto"] {
+    --accent2-l: oklch(from var(--accent-l) l c calc(h + 38));
+    --accent2-d: oklch(from var(--accent-d) l c calc(h + 38));
+  }
+  :root[data-accent2="preset"] { --accent2-l: var(--accent2-pl); --accent2-d: var(--accent2-pd); }
+  :root[data-accent2="custom"] {
+    --accent2-l: oklch(from var(--accent2-src) clamp(.36, l, .5) min(c, .2) h);
+    --accent2-d: oklch(from var(--accent2-src) clamp(.76, l, .88) min(c, .19) h);
+  }
+}
+[data-theme="light"] { --accent: var(--accent-l); --accent2: var(--accent2-l); --on-accent: #FFFFFF; --on-accent-muted: rgba(255, 255, 255, .92); }
+[data-theme="dark"] { --accent: var(--accent-d); --accent2: var(--accent2-d); --on-accent: #0B0B0C; --on-accent-muted: rgba(11, 11, 12, .72); }
+
+/* ------------------------------------------------------------------ derived (re-evaluated on every [data-style] element) */
+[data-style] {
+  --accent-text: var(--accent);
+  --accent-soft: color-mix(in oklab, var(--accent) 12%, var(--surface));
+  --accent-soft-2: color-mix(in oklab, var(--accent) 20%, var(--surface));
+  --accent-line: color-mix(in oklab, var(--accent) 40%, transparent);
+  --ring: color-mix(in oklab, var(--accent) 55%, transparent);
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--ring);
+  --primary-bg: var(--accent); --primary-ink: var(--on-accent); --primary-hover: color-mix(in oklab, var(--accent) 88%, var(--ink));
+  --primary-shadow: none;
+  /* aurora palette: only the two chosen accents (never a hue of its own). Lightness per mode, chroma never above the
+     accent's own (white/grey accents give a silver aurora), slightly boosted so the light reads as colour. */
+  --aurora-1: oklch(from var(--accent) var(--aurora-l, .62) min(calc(c * 1.25), var(--aurora-c, .19)) h);
+  --aurora-2: oklch(from var(--accent2) var(--aurora-l, .62) min(calc(c * 1.25), var(--aurora-c, .19)) h);
+  --aurora-3: color-mix(in oklab, var(--aurora-1), var(--aurora-2));
+  --accent2-text: var(--accent2);
+  --accent2-soft: color-mix(in oklab, var(--accent2) 14%, var(--surface));
+  /* grade ramp in the session: neutral, accent only for Gut / Perfekt */
+  --g1-bg: transparent; --g1-line: var(--line); --g1-ink: var(--ink-2);
+  --g2-bg: transparent; --g2-line: var(--line); --g2-ink: var(--ink-2);
+  --g3-bg: transparent; --g3-line: var(--line); --g3-ink: var(--ink-2);
+  --g4-bg: var(--accent-soft); --g4-line: var(--accent-line); --g4-ink: var(--accent-text);
+  --g5-bg: var(--accent); --g5-line: var(--accent); --g5-ink: var(--on-accent);
+  /* legacy names used by the screen styles (kept as aliases) */
+  --accent-2: var(--accent); --accent-ink: var(--accent-text); --accent-grad: linear-gradient(var(--accent), var(--accent));
+  --bar-soft: color-mix(in oklab, var(--accent) 35%, var(--surface));
+  --on-ink: var(--bg); --ink-hover: var(--ink-2);
+  --coral: var(--warn); --coral-soft: var(--warn-soft); --amber: var(--warn); --emerald: var(--good); --rose: var(--danger);
+  --sky: var(--accent); --violet: var(--accent);
+  --mix-ink: var(--ink); --mix-pct: 70%; --tint: 14%;
+  --spot: transparent; --glow: transparent;
+  --nav-active-shadow: none;
+  --shadow-xs: none; --shadow-card: var(--tile-shadow); --shadow-lift: var(--shadow-float);
+  --spring: var(--ease-snappy); --spring-dur: var(--dur-snappy);
+  --spring-soft: var(--ease-settle); --spring-soft-dur: var(--dur-settle);
+  --spring-snappy: var(--ease-snappy); --spring-snappy-dur: var(--dur-snappy);
+}
+/* primary buttons: one flat colour, a hairline highlight on top, no glow. */
+[data-style] { --primary-edge: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 0 0 1px rgba(0, 0, 0, .06); }
+[data-theme="dark"][data-style] { --primary-edge: inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 0 0 1px rgba(0, 0, 0, .12); }
+/* Aurora: the light carries the colour, the button stays a calm, bright pill */
+[data-style="aurora"][data-theme="dark"] { --primary-bg: #F4F5F8; --primary-ink: #0B0C12; --primary-hover: #FFFFFF; --primary-edge: inset 0 -1px 0 rgba(0, 0, 0, .08); }
+[data-style="aurora"][data-theme="light"] { --primary-bg: #15161C; --primary-ink: #FFFFFF; --primary-hover: #2A2C35; --primary-edge: inset 0 1px 0 rgba(255, 255, 255, .14); }
+
+/* ------------------------------------------------------------------ card content: code and line drawings */
+[data-theme="dark"] {
+  --code-kw: #BBA4FF; --code-ty: #6CC4F5; --code-fn: #8DB8FF; --code-str: #8FD694; --code-num: #F0B44C; --code-reg: #FF9DB8; --code-meta: #F2A47C;
+  --diagram-filter: invert(.9) hue-rotate(180deg); --zoom-bg: rgba(0, 0, 0, .86);
+}
+[data-theme="light"] {
+  --code-kw: #6438CF; --code-ty: #075E98; --code-fn: #1F4FB0; --code-str: #1B662F; --code-num: #8A4F00; --code-reg: #A0265C; --code-meta: #9A3D0B;
+  --diagram-filter: none; --zoom-bg: rgba(30, 30, 34, .72);
+}
+
+/* Starred cards (3.4): one warm marker colour, same in every style. */
+:root { --star: #EDB45A; --star-soft: rgba(237, 180, 90, .14); }
+[data-theme="light"] { --star: #B57208; --star-soft: rgba(181, 114, 8, .10); }
