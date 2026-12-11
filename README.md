@@ -54,6 +54,12 @@ Secrets always stay on your own devices or your own server:
 - Text files: one card per line, `front<TAB>back` (also `;`, `|` or `,`). Anki headers such as `#separator:tab`, `#html:true` and `#deck:Name` are recognised.
 - Math: `$...$`, `$$...$$` and `\(...\)` are rendered with KaTeX.
 
+## Command line and AI agents
+
+`node cli/studyless.mjs` sets up exams, decks and cards, imports decks and searches cards from the terminal.
+`studyless mcp` offers the same commands to AI agents as an MCP server.
+See **[docs/AGENTS.md](docs/AGENTS.md)**.
+
 ## Project layout
 
 | Path | Contents |
@@ -62,5 +68,6 @@ Secrets always stay on your own devices or your own server:
 | `src/renderer/` | The whole UI (vanilla ES modules, no framework) |
 | `web/` | Browser bridge so the same UI runs as a web app |
 | `server/` | Sync server, web dashboard, iCloud bridge, systemd units |
+| `cli/` | Command line and MCP server for scripts and AI agents |
 | `scripts/` | Build, deploy and smoke-test scripts |
 | `SPEC.md`, `docs/DESIGN-3.0.md` | Architecture, data model and design system |
