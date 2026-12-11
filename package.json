@@ -5,10 +5,15 @@
   "description": "Prüfungsorientierte Karteikarten-App",
   "author": "Studyless contributors",
   "main": "src/main/main.js",
+  "bin": {
+    "studyless": "cli/studyless.mjs"
+  },
   "private": true,
   "scripts": {
     "start": "electron .",
     "test": "node --test",
+    "test:cli-smoke": "node scripts/cli-smoke.mjs",
+    "cli": "node cli/studyless.mjs",
     "vendor": "node scripts/copy-vendor.js",
     "dist": "npm run vendor && electron-builder --win nsis --x64 --publish never",
     "dist:mac": "npm run vendor && electron-builder --mac --arm64 --publish never",
