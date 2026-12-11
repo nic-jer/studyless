@@ -27,7 +27,7 @@ const SHELL_EN = {
   'bewerten': 'rate', 'rückgängig': 'undo', 'bearbeiten': 'edit', 'zeigen': 'show', 'verdecken': 'hide',
 };
 /** Optional per-strand dictionaries (wave 2). A missing file is not an error. */
-export const EXTRA_MODULES = ['screens', 'planning', 'evening', 'occlusion', 'quiz', 'focus'];
+export const EXTRA_MODULES = ['screens', 'planning', 'evening', 'occlusion', 'quiz', 'focus', 'gaps'];
 export const EN = { ...BASE_EN, ...SHELL_EN };
 export const PATTERNS = [...BASE_PATTERNS];
 let extrasLoaded = null;
@@ -47,6 +47,8 @@ export const LANGS = [{ id: 'de', label: 'Deutsch' }, { id: 'en', label: 'Englis
 const KEY = 'studyless.lang';
 const ATTRS = ['placeholder', 'title', 'aria-label', 'alt'];
 const SKIP = 'script, style, textarea, input, [contenteditable], .cardtext, .no-i18n, .katex';
+// Fields keep what the user typed, but their placeholder and label are UI text.
+const ATTR_SKIP = '[contenteditable], .cardtext, .no-i18n, .katex';
 
 const read = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
 let lang = read() === 'en' ? 'en' : 'de';
@@ -93,7 +95,7 @@ function fixText(node) {
   } else if (stored && node.nodeValue === stored.en) { node.nodeValue = stored.de; orig.delete(node); }
 }
 function fixAttrs(el) {
-  if (skipped(el)) return;
+  if (!el?.closest || el.closest(ATTR_SKIP)) return;
   let map = origAttr.get(el);
   for (const a of ATTRS) {
     if (!el.hasAttribute?.(a)) continue;
