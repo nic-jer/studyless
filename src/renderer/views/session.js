@@ -8,7 +8,7 @@ import { formatDateDe } from '../lib/dates.js';
 import { icon, nav, kbd, statStrip } from './ui.js';
 import { transition, sharedElement } from '../lib/motion.js';
 import { examOfCard, Session, countsByDeck } from '../lib/queue.js';
-import { examName, examDaysLeft, countdownLong, fmtDuration, nextDueLabel, deckById, pct, shortCourse, deckColor, streak, bestStreak } from './calc.js';
+import { examName, examDaysLeft, countdownLong, fmtDuration, nextDueLabel, deckById, pct, shortCourse, streak, bestStreak } from './calc.js';
 import { playCelebration } from './celebrate.js';
 import { openEditCard } from './decks.js';
 
@@ -266,7 +266,7 @@ export function mount({ session, opts = {} }) {
       .then(() => sharedElement(summaryEl, null)).catch(() => {});
   }
 
-  /** The day-done moment: the progress track lights up, then the full-screen beat with confetti and haptics. */
+  /** The day-done moment: the progress track ends full, then a short full-screen beat with haptics. */
   function celebrateDay(s) {
     try {
       track.classList.add('cel-done');
@@ -274,16 +274,13 @@ export function mount({ session, opts = {} }) {
       const now = Date.now();
       const counts = countsByDeck(live, now);
       const rest = Object.entries(counts).reduce((sum, [id, c]) => (live.decks.some((d) => d.id === id) ? sum + (c.due || 0) + (c.new || 0) : sum), 0);
-      const scoped = opts.deckIds?.length ? opts.deckIds.map((id) => deckById(live, id)).filter(Boolean)
-        : live.decks.filter((d) => !opts.examIds || opts.examIds.includes(d.examId ?? 'none'));
-      const colors = [...new Set(scoped.map((d) => deckColor(live, d)).filter(Boolean))].slice(0, 5);
       const days = streak(live, now);
       const names = subjectNames();
       const acc = s.answered ? Math.round((s.correct / s.answered) * 100) : null;
       playCelebration({
         title: rest ? 'Für heute erledigt!' : 'Tagesziel erreicht!',
         sub: rest ? `${names ? `${names}: ` : ''}alles Fällige geschafft. Noch ${rest} in anderen Decks.` : 'Alle fälligen Karten für heute sind durch.',
-        colors, streak: days, best: days > 1 && days >= bestStreak(live), cards: s.answered, acc,
+        streak: days, best: days > 1 && days >= bestStreak(live), cards: s.answered, acc,
       });
     } catch (e) { console.error(e); }
   }

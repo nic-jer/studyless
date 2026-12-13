@@ -1,92 +1,42 @@
 /* 3.6: celebration when the day's due cards are done, card preview, vivid hero bars. */
 
 /* ------------------------------------------------------------------ celebration (views/celebrate.js) */
-.cel-confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: calc(var(--z-toast) + 2); pointer-events: none; }
+/* Quiet and quick: blur, one accent disc, a drawn check, one light pulse, a headline and a line of numbers. */
 .cel {
-  position: fixed; inset: 0; z-index: calc(var(--z-toast) + 1); display: grid; place-items: center; overflow: hidden;
-  background: radial-gradient(120% 90% at 50% 42%, color-mix(in srgb, var(--cel-a) 26%, transparent), color-mix(in srgb, var(--bg) 78%, transparent) 62%);
-  -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5);
-  animation: celIn .22s ease-out both; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent;
+  position: fixed; inset: 0; z-index: calc(var(--z-toast) + 1); display: grid; place-items: center;
+  background: color-mix(in srgb, var(--bg) 62%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.2); backdrop-filter: blur(20px) saturate(1.2);
+  animation: celFade .24s ease-out both; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent;
 }
-.cel.out { animation: celOut .4s cubic-bezier(.4, 0, .2, 1) both; pointer-events: none; }
-.cel-flash { position: absolute; inset: 0; pointer-events: none; opacity: 0;
-  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--cel-a) 55%, white) 0, transparent 55%); }
-.cel.popped .cel-flash { animation: celFlash .7s ease-out both; }
-.cel-stage { position: relative; display: flex; flex-direction: column; align-items: center; gap: clamp(18px, 4vh, 34px); padding: 24px; text-align: center; transform: translateY(-3vh); }
+.cel.out { animation: celOut .3s cubic-bezier(.4, 0, .2, 1) both; pointer-events: none; }
+.cel-stage { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 24px; transform: translateY(-4vh); }
+.cel-core { position: relative; width: 76px; height: 76px; margin-bottom: 26px; }
+.cel-badge { position: relative; width: 100%; height: 100%; overflow: visible; animation: celIn .5s cubic-bezier(.2, 1.25, .35, 1) both; }
+.cel-disc { fill: var(--accent); filter: drop-shadow(0 10px 28px color-mix(in srgb, var(--accent) 45%, transparent)); }
+.cel-check { stroke: var(--on-accent, #fff); stroke-dasharray: 100; stroke-dashoffset: 100; animation: celDraw .26s cubic-bezier(.65, 0, .35, 1) .16s both; }
+.cel-pulse { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent); opacity: 0; animation: celPulse .9s cubic-bezier(.2, .7, .3, 1) .36s both; }
+.cel-title { margin: 0; font-size: clamp(26px, 4.2vw, 38px); font-weight: 650; letter-spacing: -.03em; line-height: 1.1; color: var(--ink); animation: celUp .45s var(--ease-settle) .28s both; }
+.cel-sub { margin-top: 8px; font-size: var(--fs-md); color: var(--muted); max-width: 36ch; animation: celUp .45s var(--ease-settle) .36s both; }
+.cel-stats { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 4px 12px; margin-top: 22px; font-size: var(--fs-sm); color: var(--muted); animation: celUp .45s var(--ease-settle) .44s both; }
+.cel-stat b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.cel-sep { width: 3px; height: 3px; border-radius: 50%; background: var(--faint); }
+.cel-best { font-size: var(--fs-xs); font-weight: 600; color: var(--accent-text, var(--accent)); padding: 2px 8px; border-radius: var(--r-pill); background: var(--accent-soft, color-mix(in srgb, var(--accent) 14%, transparent)); }
 
-.cel-core { position: relative; width: clamp(128px, 30vw, 172px); aspect-ratio: 1; display: grid; place-items: center; }
-.cel-badge { position: relative; width: 100%; height: 100%; overflow: visible; transform: scale(.82); filter: drop-shadow(0 18px 40px color-mix(in srgb, var(--cel-a) 55%, transparent)); }
-.cel-track { stroke: color-mix(in srgb, var(--ink) 12%, transparent); }
-.cel-ring { stroke-dasharray: 100; stroke-dashoffset: 100; animation: celRing .52s cubic-bezier(.55, 0, .9, .45) .02s both; }
-.cel-disc { transform-origin: 60px 60px; transform: scale(0); }
-.cel-check { stroke-dasharray: 100; stroke-dashoffset: 100; }
-.cel.popped .cel-badge { animation: celPop .9s cubic-bezier(.2, 1.6, .35, 1) both; }
-.cel.popped .cel-disc { animation: celDisc .5s cubic-bezier(.2, 1.4, .4, 1) both; }
-.cel.popped .cel-check { animation: celCheck .34s cubic-bezier(.65, 0, .35, 1) .1s both; }
-.cel.popped .cel-track { opacity: 0; transition: opacity .3s; }
-
-.cel-halo { position: absolute; inset: -30%; border-radius: 50%; opacity: 0; pointer-events: none;
-  background: radial-gradient(circle, color-mix(in srgb, var(--cel-a) 70%, white) 0, color-mix(in srgb, var(--cel-b) 40%, transparent) 38%, transparent 68%); filter: blur(12px); }
-.cel.popped .cel-halo { animation: celHalo 2.6s ease-out both; }
-.cel-wave { position: absolute; inset: 0; border-radius: 50%; border: 3px solid color-mix(in srgb, var(--cel-a) 70%, white); opacity: 0; pointer-events: none; }
-.cel.popped .cel-wave { animation: celWave .95s cubic-bezier(.1, .7, .3, 1) var(--d) both; }
-.cel-rays { position: absolute; inset: -95%; border-radius: 50%; opacity: 0; pointer-events: none;
-  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--cel-a) 42%, transparent) 0deg 7deg, transparent 7deg 22deg);
-  -webkit-mask: radial-gradient(circle, #000 18%, transparent 64%); mask: radial-gradient(circle, #000 18%, transparent 64%); }
-.cel.popped .cel-rays { animation: celRays 3.2s ease-out both, celSpin 14s linear infinite; }
-
-.cel-text { display: flex; flex-direction: column; align-items: center; gap: 12px; }
-.cel-title { margin: 0; font-size: clamp(30px, 6.4vw, 56px); font-weight: 750; letter-spacing: -.035em; line-height: 1.05; color: var(--ink); text-wrap: balance; }
-.cel-word { display: inline-block; white-space: nowrap; }
-.cel-l { display: inline-block; opacity: 0; transform: translateY(.5em) scale(.4) rotate(-8deg); filter: blur(6px);
-  background: linear-gradient(100deg, var(--ink) 0 40%, color-mix(in srgb, var(--cel-a) 60%, white) 50%, var(--ink) 60% 100%); background-size: 300% 100%; background-position: 100% 0;
-  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
-.cel.popped .cel-l { animation: celLetter .62s cubic-bezier(.2, 1.5, .4, 1) calc(120ms + var(--i) * 26ms) both, celShine 1.4s ease-in-out calc(700ms + var(--i) * 18ms) both; }
-.cel-sub { font-size: var(--fs-md); color: var(--muted); max-width: 34ch; opacity: 0; }
-.cel.popped .cel-sub { animation: celRise .5s var(--ease-settle) .52s both; }
-.cel-chips { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
-.cel-chip { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: var(--r-pill); font-size: var(--fs-md); color: var(--ink);
-  background: color-mix(in srgb, var(--surface) 80%, transparent); border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent); box-shadow: 0 6px 20px rgba(0, 0, 0, .14); opacity: 0; }
-.cel-chip b { font-weight: 700; font-variant-numeric: tabular-nums; }
-.cel-chip svg { color: var(--cel-a); }
-.cel-chip.flame svg { color: #FF8A1F; filter: drop-shadow(0 0 6px rgba(255, 138, 31, .7)); }
-.cel-chip em { font-style: normal; font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; padding: 2px 7px; border-radius: var(--r-pill); color: #2A1600; background: linear-gradient(90deg, #FFD54A, #FF9F1C); margin-left: 2px; }
-.cel.popped .cel-chip { animation: celChip .6s cubic-bezier(.2, 1.5, .4, 1) both; }
-.cel.popped .cel-chip:nth-child(1) { animation-delay: .72s; }
-.cel.popped .cel-chip:nth-child(2) { animation-delay: .84s; }
-.cel.popped .cel-chip:nth-child(3) { animation-delay: .96s; }
-.cel.popped .cel-chip.flame svg { animation: celFlame 1.2s ease-in-out 1.1s 2; }
-.cel-hint { position: absolute; bottom: max(24px, env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; font-size: var(--fs-xs); color: var(--faint); opacity: 0; animation: celRise .4s ease-out 1.6s both; }
-
-/* the session bar's track fills up and glows */
-.sess-prog .track.cel-done > span { background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 45%, white), var(--accent)); background-size: 200% 100%; animation: celTrack 1.2s ease-in-out 2; box-shadow: 0 0 12px var(--accent); }
+/* the session bar's track ends full, in the accent */
+.sess-prog .track.cel-done > span { background: var(--accent); transition: width .3s var(--ease-settle); }
 /* the summary after the beat */
 .summary.cel-after .eyebrow { color: var(--accent-text, var(--accent)); display: inline-flex; align-items: center; gap: 6px; }
 .summary.cel-after .eyebrow svg { width: 14px; height: 14px; }
 
-@keyframes celIn { from { opacity: 0; } to { opacity: 1; } }
-@keyframes celOut { to { opacity: 0; transform: scale(1.04); filter: blur(4px); } }
-@keyframes celFlash { 0% { opacity: 0; } 12% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes celRing { to { stroke-dashoffset: 0; } }
-@keyframes celPop { 0% { transform: scale(.82); } 35% { transform: scale(1.22); } 100% { transform: scale(1); } }
-@keyframes celDisc { from { transform: scale(0); } to { transform: scale(1); } }
-@keyframes celCheck { to { stroke-dashoffset: 0; } }
-@keyframes celHalo { 0% { opacity: 0; transform: scale(.4); } 15% { opacity: 1; transform: scale(1.1); } 100% { opacity: .35; transform: scale(1); } }
-@keyframes celWave { 0% { opacity: .9; transform: scale(.9); border-width: 6px; } 100% { opacity: 0; transform: scale(3.4); border-width: 1px; } }
-@keyframes celRays { 0% { opacity: 0; } 20% { opacity: 1; } 100% { opacity: .5; } }
-@keyframes celSpin { to { rotate: 360deg; } }
-@keyframes celLetter { to { opacity: 1; transform: none; filter: none; } }
-@keyframes celShine { from { background-position: 100% 0; } to { background-position: 0 0; } }
-@keyframes celRise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-@keyframes celChip { from { opacity: 0; transform: translateY(14px) scale(.7); } to { opacity: 1; transform: none; } }
-@keyframes celFlame { 0%, 100% { transform: scale(1) rotate(0); } 30% { transform: scale(1.35) rotate(-10deg); } 60% { transform: scale(.95) rotate(6deg); } }
-@keyframes celTrack { from { background-position: 100% 0; } to { background-position: -100% 0; } }
-
-.cel.calm .cel-rays, .cel.calm .cel-wave, .cel.calm .cel-flash { display: none; }
+@keyframes celFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes celOut { to { opacity: 0; } }
+@keyframes celIn { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+@keyframes celDraw { to { stroke-dashoffset: 0; } }
+@keyframes celPulse { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(1.9); } }
+@keyframes celUp { from { opacity: 0; transform: translateY(8px); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .cel, .cel * { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
-  .cel-ring, .cel-check { stroke-dashoffset: 0; }
-  .cel-disc { transform: none; }
+  .cel, .cel * { animation-duration: .01ms !important; animation-delay: 0s !important; }
+  .cel-check { stroke-dashoffset: 0; }
 }
 
 /* ------------------------------------------------------------------ card preview (views/cardPreview.js) */
@@ -95,7 +45,7 @@
   padding: max(28px, env(safe-area-inset-top)) clamp(12px, 3vw, 36px) max(28px, env(safe-area-inset-bottom));
   background: color-mix(in srgb, var(--bg) 42%, rgba(0, 0, 0, .45));
   -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2);
-  animation: celIn .18s ease-out both;
+  animation: celFade .18s ease-out both;
 }
 .cpv.out { animation: celOut .16s ease-in both; pointer-events: none; }
 .cpv-card {

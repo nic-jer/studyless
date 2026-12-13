@@ -1,14 +1,13 @@
 // Haptics for the moments that deserve one. The timing follows the celebration in views/celebrate.js:
-// taps that speed up and grow while the ring draws, a hit when the check pops (0.52 s), fading sparkles, a landing.
+// three light taps while the check draws, one crisp hit when it settles (0.36 s), a soft echo.
 //   - iPhone app: native Core Haptics pattern (`hapticCelebrate`). Older app builds answer null to that action;
 //     then the same rhythm plays with the plain impact kinds every build knows.
 //   - Android and other browsers with navigator.vibrate: a vibration pattern.
 //   - Safari on iPhone (no vibrate API): toggling a hidden <input switch> gives a system tick (iOS 18+).
 
-const BUILD = [0, 110, 200, 275, 340, 395, 440, 480];
-const POP = 520;
-const SPARKLES = [780, 900, 1040, 1200, 1380];
-const LANDING = 1620;
+const BUILD = [160, 230, 290];
+const POP = 360;
+const LANDING = 520;
 
 const native = () => window.webkit?.messageHandlers?.studylessNative || null;
 const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -43,9 +42,8 @@ function schedule(steps) {
 function nativeFallback() {
   const kind = (k) => () => post({ action: 'haptic', kind: k });
   return schedule([
-    ...BUILD.map((t, i) => [t, kind(i < 5 ? 'selection' : 'light')]),
-    [POP, kind('medium')], [POP + 40, kind('success')],
-    ...SPARKLES.slice(0, 3).map((t) => [t, kind('selection')]),
+    ...BUILD.map((t) => [t, kind('selection')]),
+    [POP, kind('medium')],
     [LANDING, kind('light')],
   ]);
 }
@@ -59,11 +57,11 @@ export function celebrate() {
     return;
   }
   if (typeof navigator.vibrate === 'function' && !isIOS()) {
-    // vibrate, pause, vibrate, …: the build-up as short pulses, then the hit, then sparkles
-    try { navigator.vibrate([8, 102, 10, 80, 12, 63, 14, 51, 16, 39, 18, 27, 20, 20, 40, 0, 90, 170, 14, 106, 12, 128, 10, 150, 8, 232, 30]); } catch { /* blocked */ }
+    // vibrate, pause, vibrate, …: three short pulses, the hit, a soft echo
+    try { navigator.vibrate([0, 160, 8, 62, 8, 52, 10, 60, 40, 120, 12]); } catch { /* blocked */ }
     return;
   }
-  if (isIOS()) schedule([...BUILD.map((t) => [t, iosTick]), [POP, iosTick], [POP + 60, iosTick], ...SPARKLES.slice(0, 3).map((t) => [t, iosTick]), [LANDING, iosTick]]);
+  if (isIOS()) schedule([...BUILD.map((t) => [t, iosTick]), [POP, iosTick], [LANDING, iosTick]]);
 }
 
 /** One light tap, e.g. when a preview opens. */

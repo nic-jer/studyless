@@ -162,8 +162,8 @@ struct WebView: UIViewRepresentable {
         }
 
         /// The haptic half of the celebration when the day's due cards are done, timed to the web animation
-        /// (views/celebrate.js): eight taps that speed up and grow while the ring draws, a heavy hit with a short
-        /// rumble when the check pops at 0.52 s, sparkles that fade with the confetti, and a soft landing.
+        /// (views/celebrate.js): three light taps while the check draws, one crisp hit with a short tail when it
+        /// settles at 0.36 s, and a soft echo.
         @MainActor
         private func playCelebration() -> Bool {
             guard CHHapticEngine.capabilitiesForHardware().supportsHaptics else { return false }
@@ -188,26 +188,21 @@ struct WebView: UIViewRepresentable {
                     )
                 }
                 var events: [CHHapticEvent] = []
-                let build: [(TimeInterval, Float, Float)] = [
-                    (0.00, 0.28, 0.30), (0.11, 0.36, 0.38), (0.20, 0.44, 0.46), (0.275, 0.53, 0.54),
-                    (0.34, 0.62, 0.62), (0.395, 0.72, 0.70), (0.44, 0.82, 0.78), (0.48, 0.90, 0.86),
-                ]
+                let build: [(TimeInterval, Float, Float)] = [(0.16, 0.35, 0.5), (0.23, 0.45, 0.55), (0.29, 0.55, 0.6)]
                 events += build.map { tap($0.0, $0.1, $0.2) }
-                events.append(tap(0.52, 1.0, 0.55))
+                events.append(tap(0.36, 0.95, 0.7))
                 events.append(CHHapticEvent(
                     eventType: .hapticContinuous,
                     parameters: [
-                        CHHapticEventParameter(parameterID: .hapticIntensity, value: 0.85),
-                        CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.18),
+                        CHHapticEventParameter(parameterID: .hapticIntensity, value: 0.5),
+                        CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.2),
                         CHHapticEventParameter(parameterID: .sustained, value: 0),
-                        CHHapticEventParameter(parameterID: .decayTime, value: 0.36),
+                        CHHapticEventParameter(parameterID: .decayTime, value: 0.18),
                     ],
-                    relativeTime: 0.52,
-                    duration: 0.4
+                    relativeTime: 0.36,
+                    duration: 0.2
                 ))
-                let sparkles: [(TimeInterval, Float)] = [(0.78, 0.55), (0.90, 0.46), (1.04, 0.38), (1.20, 0.30), (1.38, 0.24)]
-                events += sparkles.map { tap($0.0, $0.1, 0.95) }
-                events.append(tap(1.62, 0.7, 0.45))
+                events.append(tap(0.52, 0.3, 0.4))
 
                 let player = try engine.makePlayer(with: CHHapticPattern(events: events, parameters: []))
                 try player.start(atTime: CHHapticTimeImmediate)
