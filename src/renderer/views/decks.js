@@ -8,6 +8,7 @@ import { shortDeckName, sortedExams, examName, examById, deckExam, deckById, nea
 import { isoShort } from './today.js';
 import { countsByExam } from '../lib/queue.js';
 import { colorPicker } from './colorpicker.js';
+import { openCardPreview } from './cardPreview.js';
 
 // ---------------------------------------------------------------- shared form pieces
 const NEW = '__new';
@@ -187,6 +188,9 @@ let archiveOpen = false;
 
 // ---------------------------------------------------------------- browser state
 const bs = { deckId: null, q: '', filter: 'all', limit: 100 };
+// Where the deck was opened from (page, its params and scroll position): «back» returns there, at the same spot.
+let browserOrigin = { deckId: null, page: null };
+const ORIGIN_LABEL = { decks: 'Decks', today: 'Heute', search: 'Suche', stats: 'Statistik', calendar: 'Prüfungen', quiz: 'Probeklausur' };
 
 function cardStatus(c, endMs, startDay, h24) {
   if (c.suspended) return { label: 'Pausiert', due: '' };
@@ -293,7 +297,8 @@ function mountList() {
   for (const c of data.cards) if (c.starred && !c.suspended) starredBy.set(c.deckId, (starredBy.get(c.deckId) || 0) + 1);
   // prefix: optional word before the count («Markierte»), hidden on phones so the button shrinks to star + count
   const starBtn = (n, deckIds, prefix = '', cls = '') => h('button', { class: `btn dk2-star ${cls}`.trim(), type: 'button', title: `${n} markierte ${n === 1 ? 'Karte' : 'Karten'} üben, ohne Einfluss auf den Lernplan`, 'aria-label': `${n} markierte Karten üben`, onClick: (ev) => { ev.stopPropagation(); nav.startSession({ practice: true, deckIds }); } }, icon('star', 13), prefix ? h('span', { class: 'dk2-star-l' }, prefix) : null, h('span', null, String(n)));
-  const learnBtn = (n, label, onClick, cls = '') => h('button', { class: `btn dk2-learn ${cls}`.trim(), type: 'button', disabled: !n, onClick: (ev) => { ev.stopPropagation(); onClick(); } },
+  // n: cards due or new today (shown as a count). enabled: any card to study at all, since nothing due means learning ahead.
+  const learnBtn = (n, label, onClick, cls = '', enabled = n > 0) => h('button', { class: `btn dk2-learn ${cls}`.trim(), type: 'button', disabled: !enabled, onClick: (ev) => { ev.stopPropagation(); onClick(); } },
     icon('play', 12), h('span', null, label), n ? h('span', { class: 'dk2-learn-n' }, String(n)) : null);
 
   const deckCard = (d, exam) => {
@@ -301,6 +306,7 @@ function mountList() {
     const n = c.due + c.new;
     const { now: r = null, plan = null } = rd.get(d.id) || {};
     const total = cardsOfDeck(data, d.id).length;
+    const live = cardsOfDeck(data, d.id).filter((x) => !x.suspended).length;
     const menuBtn = h('button', { class: 'icon-btn plain dk2-menu', type: 'button', 'aria-label': 'Mehr', onClick: (ev) => { ev.stopPropagation(); openMenu(menuBtn, deckMenu(d, () => nav.go('decks'))); } }, icon('more', 16));
     const pct = r === null ? null : Math.round(r * 100);
     const open = () => nav.go('decks', { deckId: d.id });
@@ -315,7 +321,7 @@ function mountList() {
             : h('span', { class: 'dk2-ok' }, icon('check', 12), `${total} ${total === 1 ? 'Karte' : 'Karten'}`)),
         h('span', { class: 'dk2-acts' },
           starredBy.get(d.id) ? starBtn(starredBy.get(d.id), [d.id]) : null,
-          n ? learnBtn(n, 'Lernen', () => nav.startSession({ deckIds: [d.id] })) : null)));
+          live ? learnBtn(n, 'Lernen', () => nav.startSession({ deckIds: [d.id] }), n ? '' : 'ahead', true) : null)));
   };
 
   const renderGroups = (list, extra = '') => {
@@ -351,7 +357,7 @@ function mountList() {
           h('span', { class: 'dk2-gact' },
             g.exam && left >= 0 ? h('button', { class: 'icon-btn', type: 'button', title: 'Probeklausur', 'aria-label': 'Probeklausur', onClick: (ev) => { ev.stopPropagation(); nav.go('quiz', { examId: g.exam.id }); } }, icon('quiz', 15)) : null,
             stars ? starBtn(stars, g.items.map((d) => d.id), 'Markierte', 'lg') : null,
-            learnBtn(due + neu, 'Alle lernen', () => nav.startSession({ deckIds: g.items.map((d) => d.id) }), 'lg'))),
+            learnBtn(due + neu, 'Alle lernen', () => nav.startSession({ deckIds: g.items.map((d) => d.id) }), due + neu ? 'lg' : 'lg ahead', cards > 0))),
         isOpen ? h('div', { class: 'dk2-grid' }, shown.map((d) => deckCard(d, g.exam))) : null);
     }).filter(Boolean);
     return h('div', { class: `dk2-groups ${extra}`.trim() }, sections.length ? sections : h('div', { class: 'dk2-none' }, listState.filter === 'due' ? 'Nichts fällig.' : 'Keine Decks gefunden.'));
@@ -434,6 +440,7 @@ export function openMixDialog() {
 
 function deckMenu(d, afterDelete, afterReset = afterDelete) {
   return [
+    { label: 'Ganzes Deck lernen', icon: 'layers', onClick: () => nav.startSession({ practice: true, whole: true, deckIds: [d.id] }) },
     occlusionMod ? { label: 'Bildkarte', icon: 'grid', onClick: () => occlusionMod.openOcclusionEditor({ deckId: d.id }) } : null,
     { label: 'Probeklausur', icon: 'quiz', onClick: () => nav.go('quiz', { deckIds: [d.id] }) },
     { sep: true },
@@ -473,15 +480,23 @@ function mountBrowser(params) {
   };
   const starLive = all.filter((c) => c.starred && !c.suspended).length;
 
+  // A re-render or a jump within the same deck keeps the first origin; any other page before it becomes the origin.
+  const prev = nav.previous?.();
+  if (browserOrigin.deckId !== deck.id || (prev && !(prev.name === 'decks' && prev.params?.deckId === deck.id))) {
+    const fromOther = prev && !(prev.name === 'decks' && prev.params?.deckId) && ORIGIN_LABEL[prev.name];
+    if (browserOrigin.deckId !== deck.id || fromOther) browserOrigin = { deckId: deck.id, page: fromOther ? prev : null };
+  }
+  const origin = browserOrigin.page;
+  const goBack = () => (origin ? nav.go(origin.name, { ...origin.params, _restoreScroll: origin.scroll }) : nav.go('decks'));
   const menuBtn = h('button', { class: 'icon-btn lg', 'aria-label': 'Mehr', onClick: () => openMenu(menuBtn, deckMenu(deck, () => nav.go('decks'), () => nav.go('decks', { deckId: deck.id }))) }, icon('more', 16));
   const header = h('header', { class: 'page-head' },
     h('div', null,
-      h('div', { class: 'crumbs' }, h('button', { onClick: () => nav.go('decks') }, icon('chevL', 12), 'Decks')),
+      h('div', { class: 'crumbs' }, h('button', { onClick: goBack }, icon('chevL', 12), origin ? ORIGIN_LABEL[origin.name] : 'Decks')),
       h('h1', { class: 'h1' }, deck.name),
       h('div', { class: 'dk-meta' }, h('i', { class: 'td-sq', style: { '--c': deckColor(data, deck) } }), h('span', null, `${exam ? `${examName(exam)}, ${isoShort(exam.date)}` : 'Keine Prüfung'}, `, h('span', { class: 'tnum' }, `${cnt.all} Karten`)))),
     h('div', { class: 'head-actions' },
       starLive ? h('button', { class: 'btn dk2-star', title: 'Nur die markierten Karten üben, auch wenn sie nicht fällig sind. Der Lernplan bleibt unverändert.', onClick: () => nav.startSession({ practice: true, deckIds: [deck.id] }) }, icon('star', 13), `Markierte ${starLive}`) : null,
-      h('button', { class: 'btn', disabled: cnt.due + cnt.new === 0, onClick: () => nav.startSession({ deckIds: [deck.id] }) }, icon('play', 12), 'Lernen'),
+      h('button', { class: 'btn', disabled: cnt.all - cnt.susp === 0, title: cnt.due + cnt.new ? '' : 'Nichts fällig: du lernst die nächsten Karten vor.', onClick: () => nav.startSession({ deckIds: [deck.id] }) }, icon('play', 12), 'Lernen'),
       h('button', { class: 'btn', disabled: !cnt.all, onClick: () => nav.go('quiz', { deckIds: [deck.id] }) }, icon('quiz', 14), 'Probeklausur'),
       occlusionButton(deck.id),
       h('button', { class: 'btn primary', onClick: () => openNewCard({ deckId: deck.id }) }, icon('plus', 14), 'Neue Karte'),
@@ -492,7 +507,8 @@ function mountBrowser(params) {
     { value: 'all', label: `Alle ${cnt.all}` }, { value: 'due', label: `Fällig ${cnt.due}` },
     { value: 'new', label: `Neu ${cnt.new}` }, { value: 'star', label: `Markiert ${cnt.star}` }, { value: 'susp', label: `Pausiert ${cnt.susp}` },
   ], bs.filter, (v) => { bs.filter = v; bs.limit = 100; paintList(); });
-  const toolbar = h('div', { class: 'toolbar' }, h('div', { class: 'search' }, icon('search', 14), search), filterSeg);
+  const previewAll = h('button', { class: 'btn', type: 'button', title: 'Karten gross ansehen, mit ← → blättern', disabled: !all.length, onClick: () => { const rows = all.filter(matches); if (rows.length) openCardPreview(rows, 0, { deckName: deck.name, color: deckColor(data, deck) }); } }, icon('eye', 14), 'Vorschau');
+  const toolbar = h('div', { class: 'toolbar' }, h('div', { class: 'search' }, icon('search', 14), search), filterSeg, previewAll);
   const list = h('div', { class: 'card-list' });
   const panel = h('section', { class: 'panel' }, h('div', { class: 'card-head' }, h('span', null, 'Vorderseite'), h('span', null, 'Rückseite'), h('span', null, 'Status'), h('span')), list);
 
@@ -515,6 +531,7 @@ function mountBrowser(params) {
       if (!all.length) list.append(h('div', { style: 'text-align:center;padding-bottom:28px' }, h('button', { class: 'btn', onClick: () => openNewCard({ deckId: deck.id }) }, 'Erste Karte hinzufügen')));
       return;
     }
+    const preview = (c) => openCardPreview(rows, rows.indexOf(c), { deckName: deck.name, color: deckColor(data, deck) });
     rows.slice(0, bs.limit).forEach((c) => {
       const st = cardStatus(c, endMs, startDay, hr);
       const occ = c.kind === 'occlusion' && occlusionMod;
@@ -524,6 +541,7 @@ function mountBrowser(params) {
         renderCardField(h('div', { class: 'cr-text back cardtext' }), c.back),
         h('div', { class: 'cr-meta' }, h('span', { class: `tag ${c.suspended ? 'warn' : c.state === 'new' ? 'accent' : ''}` }, st.label), st.due ? h('span', null, st.due) : null),
         h('div', { class: 'cr-actions' },
+          h('button', { class: 'icon-btn plain cr-eye', title: 'Vorschau', 'aria-label': 'Vorschau', onClick: () => preview(c) }, icon('eye', 14)),
           h('button', { class: `icon-btn plain cr-star${c.starred ? ' on' : ''}`, title: c.starred ? 'Markierung entfernen' : 'Markieren', 'aria-label': c.starred ? 'Markierung entfernen' : 'Markieren', 'aria-pressed': String(!!c.starred), onClick: () => store.toggleStar(c.id) }, icon('star', 14)),
           h('button', { class: 'icon-btn plain', title: 'Bearbeiten', 'aria-label': 'Bearbeiten', onClick: () => openEditCard(c.id) }, icon('edit', 14)),
           h('button', { class: 'icon-btn plain', title: c.suspended ? 'Fortsetzen' : 'Pausieren', 'aria-label': c.suspended ? 'Fortsetzen' : 'Pausieren', onClick: () => store.updateCard(c.id, { suspended: !c.suspended }) }, icon(c.suspended ? 'play' : 'pause', 14)),
@@ -535,5 +553,11 @@ function mountBrowser(params) {
   }
   search.addEventListener('input', () => { bs.q = search.value.trim(); bs.limit = 100; paintList(); });
   paintList();
-  return { el: h('div', { class: 'page' }, header, toolbar, panel) };
+  return {
+    el: h('div', { class: 'page' }, header, toolbar, panel),
+    onKey(e) {
+      if (e.key === 'Escape' && !e.target.closest?.('input, textarea')) { goBack(); return true; }
+      return false;
+    },
+  };
 }

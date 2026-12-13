@@ -76,3 +76,16 @@ test('assistant reads every entity and can star cards, add events and study sess
   assert.throws(() => validatePlan({ kind: 'plan', summary: 'x', actions: [{ action: 'event.create', data: { title: 'x', start: '2026-12-11T15:00', end: '2026-12-11T14:00' } }] }, d), /Ende/);
   assert.throws(() => validatePlan({ kind: 'plan', summary: 'x', actions: [{ action: 'studysession.create', data: { start: '2026-12-11T15:00', end: '2026-12-11T16:00', examId: 'nope' } }] }, d), /Prüfung/);
 });
+
+test('whole-deck practice serves every live card of the deck, due or not, and never schedules', () => {
+  const d = fixture();
+  const before = JSON.stringify(d.cards);
+  const s = new PracticeSession(d, { deckIds: ['d1'], whole: true });
+  assert.equal(s.whole, true);
+  const seen = [];
+  for (let i = 0; !s.finished && i < 20; i++) { seen.push(s.current().id); s.answer(seen.length === 1 ? 1 : 2); }
+  assert.deepEqual([...new Set(seen)], ['c1', 'c2', 'c3'], 'starred or not, suspended c6 left out');
+  assert.equal(s.stats.again, 1);
+  assert.equal(JSON.stringify(d.cards), before);
+  assert.equal(d.reviews.length, 0);
+});

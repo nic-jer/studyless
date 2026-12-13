@@ -4,6 +4,7 @@ import { schedule } from './scheduler.js';
 
 const LEARN_AHEAD_MS = 20 * 60000;
 const REVIEWS_PER_NEW = 4;
+const AHEAD_BATCH = 50; // cards per round when nothing is due and the session learns ahead
 const NO_EXAM = 'none';
 
 const isLearning = (c) => c.state === 'learning' || c.state === 'relearning';
@@ -319,6 +320,22 @@ function interleave(reviews, news) {
   return out;
 }
 
+/**
+ * Learn-ahead queue (only built when nothing is due): learning and review cards that are not due yet, soonest first,
+ * and new cards past today's limit in creation order, interleaved 4:1 like a normal session, at most AHEAD_BATCH.
+ */
+function aheadQueue(cards, nowMs) {
+  const early = [];
+  const news = [];
+  for (const c of cards) {
+    if (c.state === 'new') news.push(c);
+    else if (isLearning(c) ? (c.due ?? 0) > nowMs : c.state === 'review') early.push(c);
+  }
+  early.sort((a, b) => (a.due ?? 0) - (b.due ?? 0) || (a.id < b.id ? -1 : 1));
+  const ordered = news.map((c, i) => [c, i]).sort((a, b) => (a[0].createdAt ?? 0) - (b[0].createdAt ?? 0) || a[1] - b[1]).map((p) => p[0]);
+  return interleave(early, ordered).slice(0, AHEAD_BATCH);
+}
+
 const FIELDS = ['state', 'due', 'interval', 'ease', 'reps', 'lapses', 'step', 'lastReview', 'stability', 'difficulty'];
 
 /**
@@ -328,12 +345,16 @@ const FIELDS = ['state', 'due', 'interval', 'ease', 'reps', 'lapses', 'step', 'l
 export class Session {
   /**
    * @param {object} data
-   * @param {{deckIds?:string[]|null, examIds?:(string|null)[]|null, mix?:boolean, nowMs?:number}} [opts]
+   * @param {{deckIds?:string[]|null, examIds?:(string|null)[]|null, mix?:boolean, ahead?:boolean, nowMs?:number}} [opts]
    *   examIds may contain 'none' (or null) to select decks without an exam.
+   *   ahead: when nothing is due, learn ahead instead of ending at once: the cards due soonest (learning and review
+   *   cards whose due time has not come) and the new cards past today's limit, at most AHEAD_BATCH per round.
+   *   Answers are scheduled normally, so FSRS sees an early review (short elapsed time, small stability gain).
    */
-  constructor(data, { deckIds = null, examIds = null, mix = false, nowMs = Date.now() } = {}) {
+  constructor(data, { deckIds = null, examIds = null, mix = false, ahead = false, nowMs = Date.now() } = {}) {
     this.data = data;
     this.mix = !!mix;
+    this.ahead = false;
     this.nowMs = nowMs;
     this._undo = [];
     this._correct = 0;
@@ -390,6 +411,10 @@ export class Session {
     const reviews = mix ? roundRobin(reviewLists) : reviewLists.flat();
     const news = mix ? roundRobin(newLists) : newLists.flat();
     this._main = interleave(reviews, news);
+    if (ahead && !this._pool.length && !this._main.length) {
+      this._main = aheadQueue(cards, nowMs);
+      this.ahead = this._main.length > 0;
+    }
     this._total = this._pool.length + this._main.length;
     this._advance(nowMs);
   }
@@ -538,17 +563,28 @@ export function starredCards(data, { deckIds = null, examIds = null } = {}) {
 
 const PRACTICE_GAP = 3; // a "Nochmal" card comes back after this many other cards
 
+/** Every live card of some decks / exams (not suspended, decks that exist), due or not. */
+export function wholeDeckCards(data, { deckIds = null, examIds = null } = {}) {
+  const ctx = makeCtx(data, Date.now());
+  const deckSet = deckIds ? new Set(deckIds) : null;
+  const examSet = examIds ? new Set(examIds.map((e) => e ?? NO_EXAM)) : null;
+  return (data.cards || []).filter((c) => !c.suspended && ctx.deckById.has(c.deckId)
+    && (!deckSet || deckSet.has(c.deckId)) && (!examSet || examSet.has(examKeyOf(ctx, c))));
+}
+
 /**
- * Practice over starred cards, due or not. Nothing is scheduled: card fields and the review log stay untouched,
- * so FSRS never sees these answers. "Nochmal" (grade 1) puts the card back a few places later, every other
- * grade counts as known and the card leaves the round. Same surface as Session for the session view.
+ * Practice over starred cards (or, with `whole`, over every card of the decks), due or not. Nothing is scheduled:
+ * card fields and the review log stay untouched, so FSRS never sees these answers. "Nochmal" (grade 1) puts the card
+ * back a few places later, every other grade counts as known and the card leaves the round. Same surface as Session
+ * for the session view. A whole-deck run is kept apart from the plan; the view logs it as study time instead.
  */
 export class PracticeSession {
-  constructor(data, { deckIds = null, examIds = null, cardIds = null } = {}) {
+  constructor(data, { deckIds = null, examIds = null, cardIds = null, whole = false } = {}) {
     this.data = data;
     this.practice = true;
+    this.whole = !!whole;
     const ids = cardIds ? new Set(cardIds) : null;
-    const cards = starredCards(data, { deckIds, examIds }).filter((c) => !ids || ids.has(c.id));
+    const cards = (whole ? wholeDeckCards : starredCards)(data, { deckIds, examIds }).filter((c) => !ids || ids.has(c.id));
     // deck order, then creation order: related cards stay together
     const deckRank = new Map((data.decks || []).map((d, i) => [d.id, i]));
     cards.sort((a, b) => (deckRank.get(a.deckId) ?? 0) - (deckRank.get(b.deckId) ?? 0) || (a.createdAt ?? 0) - (b.createdAt ?? 0));

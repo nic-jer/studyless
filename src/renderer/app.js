@@ -293,7 +293,7 @@ function show(name, params, animate) {
   }
   current.view = view;
   // one-shot params must not fire again on re-render
-  const oneShot = ['newCard', 'newDeck', 'newExam', 'editExam', 'q', 'focus', '_fresh', 'section', 'cardId', 'eventId', 'sessionId'];
+  const oneShot = ['newCard', 'newDeck', 'newExam', 'editExam', 'q', 'focus', '_fresh', 'section', 'cardId', 'eventId', 'sessionId', '_restoreScroll'];
   current.params = Object.fromEntries(Object.entries(params || {}).filter(([k]) => !oneShot.includes(k)));
   content.textContent = '';
   content.dataset.view = name;
@@ -305,13 +305,21 @@ function show(name, params, animate) {
   lastDay = dayNumber(Date.now(), store.settings().dayStartHour);
   markActive();
   if (view.afterMount) view.afterMount();
+  // «Back» to a page restores where it was scrolled to (views/decks.js); lazy views may lay out a frame later.
+  const restore = params?._restoreScroll;
+  if (restore > 0) {
+    content.scrollTop = restore;
+    requestAnimationFrame(() => { if (current.view === view && Math.abs(content.scrollTop - restore) > 2) content.scrollTop = restore; });
+  }
 }
 
+let previousPage = null;
 export function go(name, params = {}) {
   if (!VIEWS[name] && !LAZY[name]) return;
   if (CHECKIN_ROUTES.has(name) && !checkinEnabled(store.getData())) return;
   const from = current.name;
-  const run = () => { show(name, params, true); if (!FULLSCREEN.has(name)) renderSidebar(); };
+  const leaving = from ? { name: from, params: { ...current.params }, scroll: content.scrollTop } : null;
+  const run = () => { previousPage = leaving; show(name, params, true); if (!FULLSCREEN.has(name)) renderSidebar(); };
   if (!from || from === name) { run(); return; }
   // The focus mode may switch the native window in or out of full screen. A view transition freezes rendering until
   // its snapshot is taken, and a window resize in between stalls it for seconds: change without one, with a short fade.
@@ -322,8 +330,9 @@ nav.go = go;
 
 nav.startSession = (opts) => {
   const data = store.getData();
-  const s = opts?.practice ? new PracticeSession(data, opts) : new Session(data, { ...opts, nowMs: Date.now() });
-  if (s.finished) { toast(opts?.practice ? 'Keine markierten Karten.' : 'Nichts fällig.'); return false; }
+  // Nothing due is no reason to stop: the session then learns ahead with the cards due next (see Session `ahead`).
+  const s = opts?.practice ? new PracticeSession(data, opts) : new Session(data, { ...opts, ahead: true, nowMs: Date.now() });
+  if (s.finished) { toast(opts?.whole ? 'Keine Karten in diesem Deck.' : opts?.practice ? 'Keine markierten Karten.' : 'Noch keine Karten zum Lernen.'); return false; }
   go('session', { session: s, opts });
   return true;
 };
@@ -334,6 +343,8 @@ nav.syncSoon = () => { clearTimeout(syncSoonTimer); syncSoonTimer = setTimeout((
 nav.syncNow = () => syncScheduler?.manual();
 nav.openSearch = openSearch;
 nav.current = () => current.name;
+/** The page shown before the current one: {name, params, scroll}, or null. */
+nav.previous = () => previousPage;
 
 function rerender() {
   if (rerenderQueued) return;

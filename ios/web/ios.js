@@ -277,7 +277,9 @@
       }
     }, true);
 
-    window.addEventListener('studyless-session-complete', () => {
+    window.addEventListener('studyless-session-complete', (e) => {
+      // the day-done celebration plays its own, longer pattern (src/renderer/lib/haptics.js)
+      if (e.detail?.celebrate) { lastGradeTapAt = 0; return; }
       if (Date.now() - lastGradeTapAt < 1500) {
         lastGradeTapAt = 0;
         postNative({ action: 'haptic', kind: 'success' });

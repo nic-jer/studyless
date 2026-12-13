@@ -12,6 +12,7 @@ const SHELL = [
   '/dashboard/app/styles/onboarding.css',
   '/dashboard/app/styles/refresh.css',
   '/dashboard/app/styles/v34.css',
+  '/dashboard/app/styles/delight.css',
   '/dashboard/app/features.css',
   '/dashboard/app/web-api.js',
   '/dashboard/app/app.js',

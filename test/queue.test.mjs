@@ -558,3 +558,44 @@ test('newTodayByDeck splits an exam\'s new-card allowance across its decks like 
   }
   assert.deepEqual(served, split);
 });
+
+describe('learning ahead when nothing is due', () => {
+  test('without ahead a session with nothing due is finished; with ahead it serves the soonest cards', () => {
+    const data = makeData();
+    addCard(data, 'dA', { id: 'late', state: 'review', due: dayMs(9), interval: 10, stability: 10, difficulty: 5, reps: 3, lastReview: dayMs(-1) });
+    addCard(data, 'dA', { id: 'soon', state: 'review', due: dayMs(2), interval: 3, stability: 3, difficulty: 5, reps: 2, lastReview: dayMs(-1) });
+    addCard(data, 'dA', { id: 'lrn', state: 'learning', due: NOW + 8 * MIN, step: 1, reps: 1, lastReview: NOW - 2 * MIN });
+    assert.equal(new Session(data, { nowMs: NOW }).finished, true);
+    const s = new Session(data, { nowMs: NOW, ahead: true });
+    assert.equal(s.ahead, true);
+    const order = [];
+    for (let i = 0; !s.finished && i < 20; i++) { order.push(s.current().id); s.answer(5, NOW); }
+    assert.deepEqual(order, ['lrn', 'soon', 'late']);
+    assert.equal(data.reviews.length, 3, 'ahead answers are real reviews');
+    assert.ok(data.cards.every((c) => c.state === 'review' && c.due > NOW), 'rescheduled by the algorithm');
+  });
+
+  test('ahead takes new cards past the daily limit and stays off while something is due', () => {
+    const data = makeData({ maxNewPerDay: 2 });
+    addCard(data, 'dN', { id: 'n1' });
+    addCard(data, 'dN', { id: 'n2' });
+    data.reviews.push({ id: 'r0', cardId: 'n0', ts: NOW - MIN, grade: 4, prevState: 'new' });
+    data.cards.push({ id: 'n0', deckId: 'dN', front: '', back: '', createdAt: 1, ...newCardFields(), state: 'review', due: dayMs(3), interval: 3, stability: 3, difficulty: 5, lastReview: NOW - MIN });
+    const normal = new Session(data, { nowMs: NOW, ahead: true });
+    assert.equal(normal.ahead, false, 'one new card is still allowed today');
+    assert.equal(normal.stats.total, 1);
+    normal.answer(4, NOW);
+    while (!normal.finished) normal.answer(5, NOW);
+    const s = new Session(data, { nowMs: NOW, ahead: true });
+    assert.equal(s.ahead, true);
+    const ids = [];
+    while (!s.finished) { ids.push(s.current().id); s.answer(5, NOW); }
+    assert.deepEqual(new Set(ids), new Set(['n0', 'n1', 'n2']), 'both review cards early, and the new card past the limit');
+  });
+
+  test('a deck without live cards stays finished even with ahead', () => {
+    const data = makeData();
+    addCard(data, 'dA', { suspended: true });
+    assert.equal(new Session(data, { nowMs: NOW, ahead: true, deckIds: ['dA'] }).finished, true);
+  });
+});

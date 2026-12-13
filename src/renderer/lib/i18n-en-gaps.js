@@ -27,9 +27,29 @@ export default {
   'Befehlspalette': 'Command palette', 'Befehl': 'Command', 'Pomodoro 25 Min. starten': 'Start a 25 min Pomodoro',
   // Decks: word before the count on the starred-cards button of a group
   'Markierte': 'Flagged',
+  // Lernen ohne Fälligkeit (Vorlernen), ganzes Deck, Markierte üben
+  'Vorlernen': 'Learn ahead', 'Runde vorgelernt': 'Round learned ahead', 'Noch keine Karten zum Lernen.': 'No cards to study yet.',
+  'Nichts fällig: du lernst die nächsten Karten vor.': 'Nothing due: you learn the next cards ahead.',
+  'Ganzes Deck': 'Whole deck', 'Ganzes Deck lernen': 'Study whole deck', 'Keine Karten in diesem Deck.': 'No cards in this deck.',
+  'Alle Karten des Decks durch': 'Went through every card of the deck', 'Als Lernzeit erfasst': 'Logged as study time',
+  'Ganzes Deck, ohne Einfluss auf den Lernplan': 'Whole deck, no effect on the study plan',
+  'Markierte üben': 'Practise flagged', 'Üben, ohne Einfluss auf den Lernplan': 'Practice, no effect on the study plan',
+  'Übung beendet.': 'Practice finished.', 'Alle markierten Karten durch': 'Went through every flagged card',
+  'Keine markierten Karten.': 'No flagged cards.', 'Lernplan': 'Study plan', 'unverändert': 'unchanged',
+  'Gewusst': 'Knew it', 'raus aus der Runde': 'leaves the round', 'kommt gleich wieder': 'comes back soon',
+  'Nochmal üben': 'Practise again', 'Runde wiederholen': 'Repeat round',
+  // 3.6: day-done celebration, card preview, back to where you were
+  'Für heute erledigt!': 'Done for today!', 'Tagesziel erreicht!': 'Daily goal reached!', 'Für heute erledigt': 'Done for today',
+  'Alle fälligen Karten für heute sind durch.': 'Every due card for today is done.', 'Tippen zum Fortfahren': 'Tap to continue',
+  'Tag Serie': 'day streak', 'Tage Serie': 'day streak', 'Rekord': 'Record', 'richtig': 'correct',
+  'Vorschau': 'Preview', 'Kartenvorschau': 'Card preview', 'Vorherige Karte': 'Previous card', 'Nächste Karte': 'Next card',
+  'Vorherige Karte (←)': 'Previous card (←)', 'Nächste Karte (→)': 'Next card (→)', '← → blättern': '← → browse', 'Esc schliessen': 'Esc to close',
+  'Karten gross ansehen, mit ← → blättern': 'View cards large, browse with ← →', 'Markiert': 'Flagged', 'Suche': 'Search', 'Statistik': 'Statistics',
 };
 
 export const patterns = [
+  [/^(.+): alles Fällige geschafft\. Noch (\d+) in anderen Decks\.$/, '$1: everything due is done. $2 left in other decks.'],
+  [/^alles Fällige geschafft\. Noch (\d+) in anderen Decks\.$/, 'Everything due is done. $1 left in other decks.'],
   [/^(\d+) wiederholen, (\d+) neu$/, '$1 to review, $2 new'],
   [/^(\d+) Wiederholung(?:en)?, (\d+) neu$/, (m, r, n) => `${pl(r, 'review', 'reviews')}, ${n} new`],
   [/^(\d+) von (\d+) Tagen aktiv$/, '$1 of $2 days active'],

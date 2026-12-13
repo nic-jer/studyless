@@ -262,6 +262,9 @@ button.au-w:active { transform: scale(.985); }
 .dk2-learn:hover:not([disabled]) { background: var(--accent-soft-2); }
 .dk2-learn.lg { height: 42px; padding: 0 16px 0 18px; font-size: var(--fs-base); }
 .dk2-learn[disabled] { background: transparent; border-color: var(--line-soft); color: var(--faint); }
+/* nothing due: still studyable (learns ahead), but quiet */
+.dk2-learn.ahead:not([disabled]) { background: transparent; border-color: var(--line-soft); color: var(--ink-2); font-weight: 500; }
+.dk2-learn.ahead:hover:not([disabled]) { background: var(--accent-soft); color: var(--accent-text); }
 .dk2-learn-n { display: inline-grid; place-items: center; min-width: 24px; height: 22px; padding: 0 7px; border-radius: var(--r-pill); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; background: color-mix(in oklab, var(--accent) 18%, transparent); }
 .dk2-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(248px, 1fr)); gap: 10px; padding: 2px 16px 16px; animation: dk2Open var(--dur-settle) var(--ease-settle) both; }
 @keyframes dk2Open { from { opacity: 0; transform: translateY(-4px); } }

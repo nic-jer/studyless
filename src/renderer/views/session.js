@@ -7,8 +7,9 @@ import { previewAll, GRADES, formatInterval } from '../lib/scheduler.js';
 import { formatDateDe } from '../lib/dates.js';
 import { icon, nav, kbd, statStrip } from './ui.js';
 import { transition, sharedElement } from '../lib/motion.js';
-import { examOfCard, } from '../lib/queue.js';
-import { examName, examDaysLeft, countdownLong, fmtDuration, nextDueLabel, deckById, pct, shortCourse } from './calc.js';
+import { examOfCard, Session, countsByDeck } from '../lib/queue.js';
+import { examName, examDaysLeft, countdownLong, fmtDuration, nextDueLabel, deckById, pct, shortCourse, deckColor, streak, bestStreak } from './calc.js';
+import { playCelebration } from './celebrate.js';
 import { openEditCard } from './decks.js';
 
 const STATE_LABEL = { new: 'Neu', learning: 'Lernen', review: 'Wiederholung', relearning: 'Wiederholung (Fehler)' };
@@ -42,7 +43,9 @@ export function mount({ session, opts = {} }) {
   let timerId = null;
 
   const practice = !!session.practice;
-  const modeLabel = practice ? 'Markierte üben' : opts.mix ? 'Mix-Modus' : 'Lernsitzung';
+  const whole = !!session.whole; // whole deck: every card, plan untouched, logged as study time
+  const modeLabel = whole ? 'Ganzes Deck' : practice ? 'Markierte üben' : session.ahead ? 'Vorlernen' : opts.mix ? 'Mix-Modus' : 'Lernsitzung';
+  let logged = false;
   const subjectNames = () => {
     if (opts.deckIds && opts.deckIds.length === 1) return deckById(data, opts.deckIds[0])?.name || '';
     const names = new Set();
@@ -89,7 +92,8 @@ export function mount({ session, opts = {} }) {
     const chip = exam
       ? h('span', { class: 'chip', style: { '--c': exam.color } }, h('span', { class: 'dot', style: { '--c': exam.color } }), `${examName(exam)}, ${countdownLong(days)}`)
       : h('span', { class: 'chip plain' }, 'Ohne Prüfung');
-    const meta = [deck?.name, practice ? 'Üben, ohne Einfluss auf den Lernplan' : STATE_LABEL[card.state], !practice && card.state === 'review' && card.interval ? `Intervall ${formatInterval(card.interval * 1440)}` : null].filter(Boolean).join(', ');
+    const early = !practice && card.state !== 'new' && (card.due ?? 0) > Date.now() ? `fällig ${nextDueLabel(card.due)}` : null;
+    const meta = [deck?.name, whole ? 'Ganzes Deck, ohne Einfluss auf den Lernplan' : practice ? 'Üben, ohne Einfluss auf den Lernplan' : STATE_LABEL[card.state], !practice && card.state === 'review' && card.interval ? `Intervall ${formatInterval(card.interval * 1440)}` : null, early].filter(Boolean).join(', ');
     const starBtn = h('button', { class: `s-star${card.starred ? ' on' : ''}`, type: 'button', title: card.starred ? 'Markierung entfernen (S)' : 'Markieren (S)', 'aria-label': card.starred ? 'Markierung entfernen' : 'Markieren', 'aria-pressed': String(!!card.starred), onClick: toggleStar }, icon('star', 16));
 
     const isOcclusion = card.kind === 'occlusion';
@@ -210,13 +214,17 @@ export function mount({ session, opts = {} }) {
   function renderSummary(natural) {
     ended = true;
     clearInterval(timerId);
-    if (!practice) window.dispatchEvent(new Event('studyless-session-complete'));
-    bar.querySelector('.end-btn').lastChild.textContent = 'Zurück zu Heute';
-    bar.querySelector('.end-btn').onclick = () => nav.go('today');
     const s = session.stats;
     const answered = s.answered;
-    if (!answered && !natural) { nav.go('today'); return; }
     const elapsed = Date.now() - startedAt;
+    if (whole && answered && !logged) logged = logWholeDeck(s, elapsed);
+    // Every card that was due in this session is done: that deserves a moment (views/celebrate.js).
+    const celebrate = natural && !practice && !session.ahead && answered > 0 && session.finished;
+    if (!practice || logged) window.dispatchEvent(new CustomEvent('studyless-session-complete', { detail: { celebrate } }));
+    if (celebrate) celebrateDay(s);
+    bar.querySelector('.end-btn').lastChild.textContent = 'Zurück zu Heute';
+    bar.querySelector('.end-btn').onclick = () => nav.go('today');
+    if (!answered && !natural) { nav.go('today'); return; }
     const acc = answered ? s.correct / answered : 0;
     // earliest upcoming due among scoped, non-suspended cards
     const now = Date.now();
@@ -225,19 +233,21 @@ export function mount({ session, opts = {} }) {
     const next = scope.length ? Math.min(...scope.map((c) => c.due)) : null;
     countEl.textContent = `${s.done} / ${s.total}`;
     const more = session.finished ? 0 : s.remaining;
+    // a finished round can always go on: with nothing due the next round learns ahead
+    const goOn = !practice && !more && !new Session(store.getData(), { ...opts, ahead: true, nowMs: now }).finished;
     const lastCard = main.querySelector('.study-card');
     let summaryEl;
     const paintSummary = () => {
     main.textContent = '';
-    main.append(summaryEl = h('div', { class: 'summary' },
+    main.append(summaryEl = h('div', { class: `summary${celebrate ? ' cel-after' : ''}` },
       h('div', null,
-        h('div', { class: 'eyebrow' }, natural ? (practice ? 'Alle markierten Karten durch' : 'Alles erledigt') : `${more} offen`),
+        h('div', { class: 'eyebrow' }, celebrate ? [icon('check', 14), 'Für heute erledigt'] : natural ? (whole ? 'Alle Karten des Decks durch' : practice ? 'Alle markierten Karten durch' : session.ahead ? 'Runde vorgelernt' : 'Alles erledigt') : `${more} offen`),
         h('h1', { class: 'h1' }, practice ? 'Übung beendet.' : 'Sitzung beendet.')),
       statStrip(practice ? [
         { label: 'Gewusst', value: s.correct, unit: s.correct === 1 ? 'Karte' : 'Karten' },
         { label: 'Nochmal', value: s.again },
         { label: 'Zeit', value: fmtDuration(elapsed) },
-        { label: 'Lernplan', value: 'unverändert' },
+        { label: 'Lernplan', value: 'unverändert', hint: logged ? 'Als Lernzeit erfasst' : null },
       ] : [
         { label: 'Bewertet', value: answered, unit: answered === 1 ? 'Karte' : 'Karten' },
         { label: 'Richtig', value: answered ? pct(acc) : '–' },
@@ -245,7 +255,7 @@ export function mount({ session, opts = {} }) {
         { label: 'Nächste Fälligkeit', value: next ? nextDueLabel(next, now) : '–' },
       ]),
       h('div', { class: 'sum-actions' },
-        more ? h('button', { class: 'btn', type: 'button', onClick: () => { ended = false; nav.startSession(opts); } }, practice ? 'Nochmal üben' : 'Weiter lernen') : null,
+        more || goOn ? h('button', { class: 'btn', type: 'button', onClick: () => { ended = false; nav.startSession(opts); } }, practice ? 'Nochmal üben' : 'Weiter lernen') : null,
         practice && natural ? h('button', { class: 'btn', type: 'button', onClick: () => { ended = false; nav.startSession(opts); } }, icon('repeat', 13), 'Runde wiederholen') : null,
         h('button', { class: 'btn primary', type: 'button', onClick: () => nav.go('today') }, 'Zurück zu Heute', h('span', { class: 'hint' }, 'Esc')))));
     };
@@ -254,6 +264,43 @@ export function mount({ session, opts = {} }) {
     sharedElement(lastCard, 'session-card');
     transition(() => { paintSummary(); sharedElement(summaryEl, 'session-card'); }, { name: 'session' })
       .then(() => sharedElement(summaryEl, null)).catch(() => {});
+  }
+
+  /** The day-done moment: the progress track lights up, then the full-screen beat with confetti and haptics. */
+  function celebrateDay(s) {
+    try {
+      track.classList.add('cel-done');
+      const live = store.getData();
+      const now = Date.now();
+      const counts = countsByDeck(live, now);
+      const rest = Object.entries(counts).reduce((sum, [id, c]) => (live.decks.some((d) => d.id === id) ? sum + (c.due || 0) + (c.new || 0) : sum), 0);
+      const scoped = opts.deckIds?.length ? opts.deckIds.map((id) => deckById(live, id)).filter(Boolean)
+        : live.decks.filter((d) => !opts.examIds || opts.examIds.includes(d.examId ?? 'none'));
+      const colors = [...new Set(scoped.map((d) => deckColor(live, d)).filter(Boolean))].slice(0, 5);
+      const days = streak(live, now);
+      const names = subjectNames();
+      const acc = s.answered ? Math.round((s.correct / s.answered) * 100) : null;
+      playCelebration({
+        title: rest ? 'Für heute erledigt!' : 'Tagesziel erreicht!',
+        sub: rest ? `${names ? `${names}: ` : ''}alles Fällige geschafft. Noch ${rest} in anderen Decks.` : 'Alle fälligen Karten für heute sind durch.',
+        colors, streak: days, best: days > 1 && days >= bestStreak(live), cards: s.answered, acc,
+      });
+    } catch (e) { console.error(e); }
+  }
+
+  /** A whole-deck run counts as study time (Lernzeit), apart from the plan: one done session, the review log stays untouched. */
+  function logWholeDeck(s, elapsed) {
+    const deck = opts.deckIds?.length === 1 ? deckById(data, opts.deckIds[0]) : null;
+    try {
+      store.addStudySession({
+        title: `Ganzes Deck: ${deck?.name || subjectNames() || 'Karten'}`,
+        notes: `${s.correct} gewusst, ${s.again}× nochmal. Ganzes Deck gelernt, ohne Einfluss auf den Lernplan.`,
+        examId: deck?.examId || null, status: 'done', mode: 'timer',
+        start: new Date(startedAt), end: new Date(startedAt + elapsed), seconds: Math.max(1, Math.round(elapsed / 1000)),
+      });
+      store.flush();
+      return true;
+    } catch (e) { console.error(e); return false; }
   }
 
   render();

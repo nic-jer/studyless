@@ -1,3 +1,4 @@
+import CoreHaptics
 import SwiftUI
 import UIKit
 import WebKit
@@ -90,6 +91,7 @@ struct WebView: UIViewRepresentable {
         private let mediumImpact = UIImpactFeedbackGenerator(style: .medium)
         private let selectionFeedback = UISelectionFeedbackGenerator()
         private let notificationFeedback = UINotificationFeedbackGenerator()
+        private var hapticEngine: CHHapticEngine?
 
         init(syncCoordinator: SyncCoordinator) {
             self.syncCoordinator = syncCoordinator
@@ -159,6 +161,62 @@ struct WebView: UIViewRepresentable {
             }
         }
 
+        /// The haptic half of the celebration when the day's due cards are done, timed to the web animation
+        /// (views/celebrate.js): eight taps that speed up and grow while the ring draws, a heavy hit with a short
+        /// rumble when the check pops at 0.52 s, sparkles that fade with the confetti, and a soft landing.
+        @MainActor
+        private func playCelebration() -> Bool {
+            guard CHHapticEngine.capabilitiesForHardware().supportsHaptics else { return false }
+            do {
+                if hapticEngine == nil {
+                    let engine = try CHHapticEngine()
+                    engine.isAutoShutdownEnabled = true
+                    engine.resetHandler = { [weak engine] in try? engine?.start() }
+                    hapticEngine = engine
+                }
+                guard let engine = hapticEngine else { return false }
+                try engine.start()
+
+                func tap(_ time: TimeInterval, _ intensity: Float, _ sharpness: Float) -> CHHapticEvent {
+                    CHHapticEvent(
+                        eventType: .hapticTransient,
+                        parameters: [
+                            CHHapticEventParameter(parameterID: .hapticIntensity, value: intensity),
+                            CHHapticEventParameter(parameterID: .hapticSharpness, value: sharpness),
+                        ],
+                        relativeTime: time
+                    )
+                }
+                var events: [CHHapticEvent] = []
+                let build: [(TimeInterval, Float, Float)] = [
+                    (0.00, 0.28, 0.30), (0.11, 0.36, 0.38), (0.20, 0.44, 0.46), (0.275, 0.53, 0.54),
+                    (0.34, 0.62, 0.62), (0.395, 0.72, 0.70), (0.44, 0.82, 0.78), (0.48, 0.90, 0.86),
+                ]
+                events += build.map { tap($0.0, $0.1, $0.2) }
+                events.append(tap(0.52, 1.0, 0.55))
+                events.append(CHHapticEvent(
+                    eventType: .hapticContinuous,
+                    parameters: [
+                        CHHapticEventParameter(parameterID: .hapticIntensity, value: 0.85),
+                        CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.18),
+                        CHHapticEventParameter(parameterID: .sustained, value: 0),
+                        CHHapticEventParameter(parameterID: .decayTime, value: 0.36),
+                    ],
+                    relativeTime: 0.52,
+                    duration: 0.4
+                ))
+                let sparkles: [(TimeInterval, Float)] = [(0.78, 0.55), (0.90, 0.46), (1.04, 0.38), (1.20, 0.30), (1.38, 0.24)]
+                events += sparkles.map { tap($0.0, $0.1, 0.95) }
+                events.append(tap(1.62, 0.7, 0.45))
+
+                let player = try engine.makePlayer(with: CHHapticPattern(events: events, parameters: []))
+                try player.start(atTime: CHHapticTimeImmediate)
+                return true
+            } catch {
+                return false
+            }
+        }
+
         func userContentController(
             _ userContentController: WKUserContentController,
             didReceive message: WKScriptMessage,
@@ -184,6 +242,9 @@ struct WebView: UIViewRepresentable {
                     case "haptic":
                         playHaptic((body["kind"] as? String) ?? "")
                         replyHandler(true, nil)
+                    case "hapticCelebrate":
+                        // false: no Core Haptics here, the web app then plays the fallback taps itself.
+                        replyHandler(playCelebration(), nil)
                     #if DEBUG
                     case "unpair":
                         await syncCoordinator.unpair()
