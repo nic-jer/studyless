@@ -161,7 +161,7 @@ export function openDialog(opts) {
 }
 
 /** Promise-based confirmation dialog. */
-export function confirmDialog({ title, message, confirmLabel = 'Bestätigen', danger = false, cancelLabel = 'Abbrechen' }) {
+export function confirmDialog({ title, message, confirmLabel = 'Bestätigen', danger = false, cancelLabel = 'Abbrechen', focusCancel = false }) {
   return new Promise((resolve) => {
     let result = false;
     const dlg = openDialog({
@@ -173,7 +173,7 @@ export function confirmDialog({ title, message, confirmLabel = 'Bestätigen', da
         h('button', { class: `btn ${danger ? 'danger-solid' : 'primary'}`, onClick: () => { result = true; dlg.close(); } }, confirmLabel),
       ],
     });
-    dlg.footer.querySelector('.btn:last-child').focus();
+    dlg.footer.querySelector(focusCancel ? '.btn' : '.btn:last-child').focus();
   });
 }
 

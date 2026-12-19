@@ -7,9 +7,9 @@ import { previewAll, GRADES, formatInterval } from '../lib/scheduler.js';
 import { formatDateDe } from '../lib/dates.js';
 import { icon, nav, kbd, statStrip } from './ui.js';
 import { transition, sharedElement } from '../lib/motion.js';
-import { examOfCard, Session, countsByDeck } from '../lib/queue.js';
+import { examOfCard, isExamOver, Session, countsByExam } from '../lib/queue.js';
 import { examName, examDaysLeft, countdownLong, fmtDuration, nextDueLabel, deckById, pct, shortCourse, streak, bestStreak } from './calc.js';
-import { playCelebration } from './celebrate.js';
+import { celebrationBadge, celebrationFeedback } from './celebrate.js';
 import { openEditCard } from './decks.js';
 
 const STATE_LABEL = { new: 'Neu', learning: 'Lernen', review: 'Wiederholung', relearning: 'Wiederholung (Fehler)' };
@@ -38,6 +38,7 @@ export function mount({ session, opts = {} }) {
   let revealed = false; // answer currently visible
   let seen = false;     // answer was shown at least once for this card: rating stays possible after hiding it again
   let ended = false;
+  let endedAt = 0;
   let anim = 'enter';
   let cardKey = null;
   let timerId = null;
@@ -213,25 +214,28 @@ export function mount({ session, opts = {} }) {
 
   function renderSummary(natural) {
     ended = true;
+    endedAt = Date.now();
     clearInterval(timerId);
     const s = session.stats;
     const answered = s.answered;
     const elapsed = Date.now() - startedAt;
     if (whole && answered && !logged) logged = logWholeDeck(s, elapsed);
-    // Every card that was due in this session is done: that deserves a moment (views/celebrate.js).
+    // Every card that was due in this session is done: the summary opens with a small moment (views/celebrate.js).
     const celebrate = natural && !practice && !session.ahead && answered > 0 && session.finished;
     if (!practice || logged) window.dispatchEvent(new CustomEvent('studyless-session-complete', { detail: { celebrate } }));
-    if (celebrate) celebrateDay(s);
+    const done = celebrate ? doneSummary() : null;
     bar.querySelector('.end-btn').lastChild.textContent = 'Zurück zu Heute';
     bar.querySelector('.end-btn').onclick = () => nav.go('today');
     if (!answered && !natural) { nav.go('today'); return; }
     const acc = answered ? s.correct / answered : 0;
     // earliest upcoming due among scoped, non-suspended cards
     const now = Date.now();
-    const scope = data.cards.filter((c) => !c.suspended && c.due && c.due > now && c.state !== 'new'
+    const archived = new Set(data.decks.filter((d) => isExamOver(data, data.exams.find((e) => e.id === d.examId), now)).map((d) => d.id));
+    const scope = data.cards.filter((c) => !c.suspended && !archived.has(c.deckId) && c.due && c.due > now && c.state !== 'new'
       && (!opts.deckIds || opts.deckIds.includes(c.deckId)));
     const next = scope.length ? Math.min(...scope.map((c) => c.due)) : null;
-    countEl.textContent = `${s.done} / ${s.total}`;
+    updateProgress();
+    if (celebrate) track.classList.add('cel-done');
     const more = session.finished ? 0 : s.remaining;
     // a finished round can always go on: with nothing due the next round learns ahead
     const goOn = !practice && !more && !new Session(store.getData(), { ...opts, ahead: true, nowMs: now }).finished;
@@ -240,8 +244,13 @@ export function mount({ session, opts = {} }) {
     const paintSummary = () => {
     main.textContent = '';
     main.append(summaryEl = h('div', { class: `summary${celebrate ? ' cel-after' : ''}` },
-      h('div', null,
-        h('div', { class: 'eyebrow' }, celebrate ? [icon('check', 14), 'Für heute erledigt'] : natural ? (whole ? 'Alle Karten des Decks durch' : practice ? 'Alle markierten Karten durch' : session.ahead ? 'Runde vorgelernt' : 'Alles erledigt') : `${more} offen`),
+      done ? h('div', { class: 'cel-head', role: 'status' },
+        celebrationBadge(),
+        h('h1', { class: 'h1' }, done.title),
+        h('div', { class: 'cel-sub' }, done.sub),
+        done.days > 0 ? h('div', { class: 'cel-streak' }, h('b', null, String(done.days)), h('span', null, done.days === 1 ? 'Tag Serie' : 'Tage Serie'), done.best ? h('span', { class: 'cel-best' }, 'Rekord') : null) : null)
+      : h('div', null,
+        h('div', { class: 'eyebrow' }, natural ? (whole ? 'Alle Karten des Decks durch' : practice ? 'Alle markierten Karten durch' : session.ahead ? 'Runde vorgelernt' : 'Alles erledigt') : `${more} offen`),
         h('h1', { class: 'h1' }, practice ? 'Übung beendet.' : 'Sitzung beendet.')),
       statStrip(practice ? [
         { label: 'Gewusst', value: s.correct, unit: s.correct === 1 ? 'Karte' : 'Karten' },
@@ -259,6 +268,8 @@ export function mount({ session, opts = {} }) {
         practice && natural ? h('button', { class: 'btn', type: 'button', onClick: () => { ended = false; nav.startSession(opts); } }, icon('repeat', 13), 'Runde wiederholen') : null,
         h('button', { class: 'btn primary', type: 'button', onClick: () => nav.go('today') }, 'Zurück zu Heute', h('span', { class: 'hint' }, 'Esc')))));
     };
+    // No page transition here: it would lift the old card above the new page while the badge animates.
+    if (celebrate) { paintSummary(); main.scrollTop = 0; celebrationFeedback(); return; }
     // Lernsitzung → Zusammenfassung: the last card becomes the summary
     if (!lastCard || !el.isConnected) { paintSummary(); return; }
     sharedElement(lastCard, 'session-card');
@@ -266,23 +277,16 @@ export function mount({ session, opts = {} }) {
       .then(() => sharedElement(summaryEl, null)).catch(() => {});
   }
 
-  /** The day-done moment: the progress track ends full, then a short full-screen beat with haptics. */
-  function celebrateDay(s) {
-    try {
-      track.classList.add('cel-done');
-      const live = store.getData();
-      const now = Date.now();
-      const counts = countsByDeck(live, now);
-      const rest = Object.entries(counts).reduce((sum, [id, c]) => (live.decks.some((d) => d.id === id) ? sum + (c.due || 0) + (c.new || 0) : sum), 0);
-      const days = streak(live, now);
-      const names = subjectNames();
-      const acc = s.answered ? Math.round((s.correct / s.answered) * 100) : null;
-      playCelebration({
-        title: rest ? 'Für heute erledigt!' : 'Tagesziel erreicht!',
-        sub: rest ? `${names ? `${names}: ` : ''}alles Fällige geschafft. Noch ${rest} in anderen Decks.` : 'Alle fälligen Karten für heute sind durch.',
-        streak: days, best: days > 1 && days >= bestStreak(live), cards: s.answered, acc,
-      });
-    } catch (e) { console.error(e); }
+  /** What the finish screen says: everything done for today, or only this session's decks (with what is left elsewhere). */
+  function doneSummary() {
+    const live = store.getData(); const now = Date.now();
+    const rest = Object.values(countsByExam(live, now)).reduce((sum, c) => sum + c.due + c.new, 0);
+    const days = streak(live, now); const names = subjectNames();
+    return {
+      title: rest ? 'Für heute erledigt!' : 'Tagesziel erreicht!',
+      sub: rest ? `${names ? `${names}: ` : ''}alles Fällige geschafft. Noch ${rest} in anderen Decks.` : 'Alle fälligen Karten für heute sind durch.',
+      days, best: days > 1 && days >= bestStreak(live),
+    };
   }
 
   /** A whole-deck run counts as study time (Lernzeit), apart from the plan: one done session, the review log stays untouched. */
@@ -307,6 +311,7 @@ export function mount({ session, opts = {} }) {
     noRerender: true,
     destroy() { clearInterval(timerId); unsubscribe(); },
     onKey(e) {
+      if (ended && Date.now() - endedAt < 500) return true; // a key meant for the last card must not close the summary
       if (e.key === 'Escape') { finish(); return true; }
       if (ended) { if (e.key === 'Enter' || e.code === 'Space') { nav.go('today'); return true; } return false; }
       if (isMod(e) && e.key.toLowerCase() === 'z') { undo(); return true; }

@@ -1,25 +1,15 @@
 import * as store from '../lib/store.js';
 import { h } from '../lib/render.js';
-import { nav, icon, toast, pageHead } from './ui.js';
+import { nav, icon, toast, pageHead, confirmDialog } from './ui.js';
 import { plainText, shortcut } from '../lib/render.js';
 import { formatDateDe } from '../lib/dates.js';
 import { deckColor, cardsOfDeck, cardsOfExam, readinessFor, activity, streak, bestStreak, retention, examDaysLeft } from './calc.js';
 import { openEditCard } from './decks.js';
 import { PALETTE, WEEKDAYS, localIso } from '../lib/calendar.js';
-import { countsByDeck, countsByExam } from '../lib/queue.js';
+import { countsByDeck, countsByExam, isExamOver } from '../lib/queue.js';
+import { dayNumber, startOfDayMs } from '../lib/dates.js';
 
 const MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
-
-const LABELS = {
-  'exam.create': 'Prüfung anlegen', 'exam.update': 'Prüfung bearbeiten', 'exam.delete': 'Prüfung löschen',
-  'deck.create': 'Deck anlegen', 'deck.update': 'Deck bearbeiten', 'deck.delete': 'Deck löschen',
-  'card.create': 'Karte anlegen', 'card.update': 'Karte bearbeiten', 'card.delete': 'Karte löschen',
-  'todo.create': 'Aufgabe anlegen', 'todo.update': 'Aufgabe bearbeiten', 'todo.delete': 'Aufgabe löschen',
-  'block.create': 'Wochenplan-Block anlegen', 'block.update': 'Wochenplan-Block bearbeiten', 'block.delete': 'Wochenplan-Block löschen',
-  'event.create': 'Termin anlegen', 'event.update': 'Termin bearbeiten', 'event.delete': 'Termin löschen',
-  'studysession.create': 'Lernzeit eintragen', 'studysession.update': 'Lernzeit bearbeiten', 'studysession.delete': 'Lernzeit löschen',
-  'settings.update': 'Lerneinstellungen bearbeiten',
-};
 
 const ENTITY = { exam: 'exams', deck: 'decks', card: 'cards', todo: 'todos', block: 'blocks', event: 'events', studysession: 'studysessions' };
 
@@ -60,11 +50,14 @@ export function assistantInsights(data, now = Date.now()) {
   });
   const overview = {
     streak: streak(data, now), bestStreak: bestStreak(data), retention30d: round(retention(data, 30, now)),
-    dueToday: Object.values(byDeck).reduce((s, t) => s + (t.due || 0), 0), newToday: Object.values(byDeck).reduce((s, t) => s + (t.new || 0), 0),
+    dueToday: Object.values(byExam).reduce((s, t) => s + (t.due || 0), 0), newToday: Object.values(byExam).reduce((s, t) => s + (t.new || 0), 0),
     reviews7d: days.slice(-7).reduce((s, d) => s + d.count, 0), studyHours7d: round(days.slice(-7).reduce((s, d) => s + d.studySec, 0) / 3600),
     starredCards: data.cards.filter((c) => c.starred).length,
   };
+  const hour = data.settings?.dayStartHour ?? 4;
   return {
+    now: new Date(now).toString(), today: localIso(new Date(now)).slice(0, 10), dayEnd: startOfDayMs(dayNumber(now, hour) + 1, hour),
+    examsOver: data.exams.filter((e) => isExamOver(data, e, now)).map((e) => e.id),
     overview, exams: examStats, decks,
     perDay: days.filter((d) => d.count || d.studySec).map((d) => ({ date: iso(d.ms), reviews: d.count, newCards: d.newCount, correct: d.correct, studyMinutes: Math.round(d.studySec / 60), sessions: d.sessions })),
   };
@@ -80,12 +73,17 @@ function applyAction(action) {
     case 'deck.create': return { kind, verb, id: store.addDeck(action.data).id };
     case 'deck.update': store.updateDeck(action.id, action.patch); break;
     case 'deck.delete': { const d = store.getData().decks.find((x) => x.id === action.id); store.removeDeckNow(action.id); return { kind, verb, id: action.id, snapshot: d }; }
-    case 'card.create': return { kind, verb, id: store.addCards(action.data.deckId, [{ front: action.data.front, back: action.data.back }])[0] };
+    case 'card.create': {
+      const { deckId, front, back, ...flags } = action.data;
+      const id = store.addCards(deckId, [{ front, back }])[0];
+      if (Object.keys(flags).length) store.updateCard(id, flags);
+      return { kind, verb, id };
+    }
     case 'card.update': store.updateCard(action.id, action.patch); break;
     case 'card.delete': { const c = store.getData().cards.find((x) => x.id === action.id); store.deleteCard(action.id); return { kind, verb, id: action.id, snapshot: c }; }
     case 'todo.create': return { kind, verb, id: store.addTodo(action.data).id };
     case 'todo.update': store.updateTodo(action.id, action.patch); break;
-    case 'todo.delete': store.deleteTodo(action.id); break;
+    case 'todo.delete': { const t = store.getData().todos.find((x) => x.id === action.id); store.deleteTodo(action.id); return { kind, verb, id: action.id, snapshot: t }; }
     case 'block.create': {
       const color = action.data.color || PALETTE[store.getData().blocks.length % PALETTE.length];
       return { kind, verb, id: store.addBlock({ ...action.data, color }).id };
@@ -99,30 +97,88 @@ function applyAction(action) {
     case 'studysession.update': store.updateStudySession(action.id, action.patch); break;
     case 'studysession.delete': { const ss = store.getData().studysessions.find((x) => x.id === action.id); store.deleteStudySession(action.id); return { kind, verb, id: action.id, snapshot: ss }; }
     case 'settings.update': store.updateSettings(action.patch); break;
+    case 'profile.update': store.setProfile(action.patch); break;
     default: throw new Error('Unbekannte Assistentenaktion');
   }
   return { kind, verb, id: action.id || null };
 }
 
-/** Apply a whole plan straight away (no confirmation) and record what changed. */
-async function applyPlanNow(plan) {
-  const data = store.getData();
-  const results = [];
-  for (const action of plan.actions) {
-    const ent = ENTITY[action.action.split('.')[0]];
-    if (action.id && ent && !action.action.endsWith('.create') && !data[ent]?.some((x) => x.id === action.id)) { results.push({ kind: action.action.split('.')[0], verb: 'missing', id: action.id }); continue; }
-    try { results.push(applyAction(action)); } catch (e) { results.push({ kind: 'error', verb: 'error', id: null, message: e.message }); }
+/** Cards a plan would delete, including those of deleted decks. */
+export function cardsDeletedBy(plan, data) {
+  const decks = new Set(plan.actions.filter((a) => a.action === 'deck.delete').map((a) => a.id));
+  const cards = new Set(plan.actions.filter((a) => a.action === 'card.delete').map((a) => a.id));
+  return data.cards.filter((c) => cards.has(c.id) || decks.has(c.deckId)).length;
+}
+const ASK_ABOVE_CARDS = 20;
+/** Actions that only add something, or change nothing in the data, need no backup. */
+const HARMLESS = /\.create$|^sync\.now$|^import\.open$/;
+const isAppAction = (a) => a.action === 'sync.now' || a.action === 'import.open';
+
+/** One data action. Problems become a result, so the rest of the plan still runs. */
+function tryAction(action) {
+  const kind = action.action.split('.')[0], ent = ENTITY[kind];
+  if (action.id && ent && !store.getData()[ent]?.some((x) => x.id === action.id)) return { kind, verb: 'missing', id: action.id };
+  try { return applyAction(action); } catch (e) { return { kind: 'error', verb: 'error', id: action.id || null, message: e.message }; }
+}
+/** App actions: they run after the data changes and can take a moment. */
+async function runAppAction(action) {
+  if (action.action === 'import.open') { nav.openImport?.(); return { kind: 'import', verb: 'open', id: null }; }
+  const status = await nav.syncNow?.();
+  if (!status || status.state === 'local') return { kind: 'error', verb: 'error', id: null, message: 'Kein Sync-Server verbunden' };
+  if (status.state === 'error') return { kind: 'error', verb: 'error', id: null, message: status.message || 'Sync fehlgeschlagen' };
+  return { kind: 'sync', verb: 'done', id: null, message: status.message || 'Synchronisiert' };
+}
+
+/**
+ * Apply a whole plan straight away and record what happened, one result per action. A copy of the data is kept before the
+ * first edit or deletion of a request (`run.backedUp`); deleting many cards asks first.
+ */
+export async function applyPlanNow(plan, run = {}, { ask = confirmDialog } = {}) {
+  const gone = cardsDeletedBy(plan, store.getData());
+  const refused = gone > ASK_ABOVE_CARDS && !(await ask({ title: 'Karten löschen?', message: `Der Assistent will ${gone} Karten samt Lernverlauf löschen.`, confirmLabel: 'Löschen', danger: true, focusCancel: true }));
+  const blocked = (a) => refused && (a.action === 'deck.delete' || a.action === 'card.delete');
+  if (!run.backedUp && plan.actions.some((a) => !HARMLESS.test(a.action) && !blocked(a))) {
+    await store.flush(); // the copy is made from the saved file
+    await store.backupBefore('assistant');
+    run.backedUp = true;
+  }
+  const results = new Array(plan.actions.length);
+  const todo = plan.actions.map((action, i) => ({ action, i })).filter(({ action }) => !isAppAction(action));
+  const one = ({ action }) => (blocked(action) ? { kind: 'error', verb: 'declined', id: action.id, message: 'Löschen abgelehnt' } : tryAction(action));
+  try { store.batch(() => todo.forEach((x) => { results[x.i] = one(x); })); }
+  catch (_) {
+    // The log rejected a value somewhere and nothing was kept. Apply one by one, so only the bad action fails.
+    for (const x of todo) {
+      try { store.batch(() => { results[x.i] = one(x); }); }
+      catch (e) { results[x.i] = { kind: 'error', verb: 'error', id: x.action.id || null, message: e.message }; }
+    }
   }
   await store.flush();
+  for (const [i, action] of plan.actions.entries()) if (isAppAction(action)) results[i] = await runAppAction(action);
   return results;
 }
 
-const VERB = { create: 'Neu', update: 'Geändert', delete: 'Gelöscht', missing: 'Nicht gefunden', error: 'Fehler' };
+const FAILED = new Set(['missing', 'error', 'declined']);
+/** What the model gets back about an applied plan. */
+export function stepReport(plan, results) {
+  return { summary: plan.summary, results: plan.actions.map((a, i) => {
+    const r = results[i] || {}, src = a.data || a.patch || {};
+    const label = r.kind === 'sync' ? r.message : String(src.name || src.title || src.course || src.front || '').replace(/<[^>]*>/g, ' ').trim().slice(0, 80);
+    const ok = !FAILED.has(r.verb);
+    return { action: a.action, ...(r.id ? { id: r.id } : {}), ...(label ? { label } : {}), ok, ...(ok ? {} : { error: r.verb === 'missing' ? 'Nicht gefunden' : r.message }) };
+  }) };
+}
+
+const VERB = { create: 'Neu', update: 'Geändert', delete: 'Gelöscht', missing: 'Nicht gefunden', error: 'Fehler', declined: 'Abgelehnt', done: 'Erledigt', open: 'Geöffnet' };
+const SHOWN_ROWS = 8;
+/** Whether a sync server is connected. Its address stays in the app. */
+async function syncInfo() { try { return { connected: !!(await window.api?.sync?.getConfig?.())?.configured }; } catch { return null; } }
 
 /** Clickable result cards that show the affected object as it is now. */
 function resultCard(plan, results) {
   const data = store.getData();
-  const rows = results.map((r) => {
+  // what went wrong comes first, so it never hides behind the fold
+  const rows = [...results].sort((a, b) => FAILED.has(b.verb) - FAILED.has(a.verb)).map((r) => {
     const verb = h('span', { class: `res-verb v-${r.verb}` }, VERB[r.verb] || r.verb);
     if (r.kind === 'exam') {
       const e = data.exams.find((x) => x.id === r.id) || r.snapshot;
@@ -166,12 +222,22 @@ function resultCard(plan, results) {
         h('span', { class: 'grow' }, h('span', { class: 'res-title ellip' }, x.title || (exam ? exam.course : 'Lernzeit')), h('span', { class: 'small ellip' }, when)), verb, gone ? null : icon('arrowUR', 13));
     }
     if (r.kind === 'settings') return h('button', { class: 'res-item', onClick: () => nav.go('settings') }, h('span', { class: 'res-ico' }, icon('settings', 15)), h('span', { class: 'grow res-title' }, 'Lerneinstellungen'), verb, icon('arrowUR', 13));
-    if (r.kind === 'todo') return h('div', { class: 'res-item' }, h('span', { class: 'res-ico' }, icon('check', 15)), h('span', { class: 'grow res-title' }, 'Aufgabe'), verb);
+    if (r.kind === 'todo') {
+      const t = data.todos.find((x) => x.id === r.id) || r.snapshot;
+      return h('div', { class: `res-item ${r.verb === 'delete' ? 'gone' : ''}` }, h('span', { class: 'res-ico' }, icon('check', 15)),
+        h('span', { class: 'grow' }, h('span', { class: 'res-title ellip' }, t?.title || 'Aufgabe'), t?.dueDate ? h('span', { class: 'small' }, formatDateDe(t.dueDate, { weekday: true })) : null), verb);
+    }
+    if (r.kind === 'profile') return h('div', { class: 'res-item' }, h('span', { class: 'grow res-title' }, store.profile().name || 'Name'), verb);
+    if (r.kind === 'sync') return h('div', { class: 'res-item' }, h('span', { class: 'res-ico' }, icon('sync', 15)), h('span', { class: 'grow res-title' }, r.message), verb);
+    if (r.kind === 'import') return h('div', { class: 'res-item' }, h('span', { class: 'res-ico' }, icon('download', 15)), h('span', { class: 'grow res-title' }, 'Importieren'), verb);
     return h('div', { class: 'res-item gone' }, h('span', { class: 'grow' }, r.message || 'Aktion übersprungen'), verb);
   }).filter(Boolean);
+  const list = h('div', { class: 'res-list' }, rows.slice(0, SHOWN_ROWS));
+  if (rows.length > SHOWN_ROWS) list.append(h('button', { class: 'btn ghost sm', onClick: (e) => { e.currentTarget.remove(); list.append(...rows.slice(SHOWN_ROWS)); } }, `${rows.length - SHOWN_ROWS} weitere anzeigen`));
+  const failed = results.some((r) => FAILED.has(r.verb));
   return h('div', { class: 'assistant-plan applied-now' },
-    h('div', { class: 'assistant-plan-head' }, h('span', { class: 'res-check' }, icon('check', 13)), h('b', null, plan.summary)),
-    h('div', { class: 'res-list' }, rows));
+    h('div', { class: 'assistant-plan-head' }, failed ? null : h('span', { class: 'res-check' }, icon('check', 13)), h('b', null, plan.summary)),
+    list);
 }
 
 const CHAT_CONTEXT_MESSAGES = 12;
@@ -223,7 +289,7 @@ export function mount() {
     if (!chat.transcript.length) {
       messages.append(h('div', { class: 'assistant-bubble assistant' },
         h('b', null, 'Was möchtest du erledigen?'),
-        h('span', null, 'Prüfungen, Decks, Karten, Einstellungen.')));
+        h('span', null, 'Prüfungen, Decks, Karten, Kalender, Wochenplan, Aufgaben, Lernzeit. Auch mehrere Schritte auf einmal.')));
     }
     for (const item of chat.transcript) {
       if (item.type === 'user') messages.append(h('div', { class: 'assistant-bubble user' }, item.text));
@@ -232,46 +298,60 @@ export function mount() {
       else if (item.type === 'notice') messages.append(h('div', { class: 'assistant-chat-notice' }, item.text));
       else if (item.type === 'plan') messages.append(resultCard(item.plan, item.results));
     }
-    if (chat.busy) messages.append(h('div', { class: 'assistant-bubble assistant pending' }, 'Durchsuche Studyless …'));
+    if (chat.busy) messages.append(h('div', { class: 'assistant-bubble assistant pending' }, chat.stop ? 'Hält an …' : 'Arbeitet …'));
     messages.scrollTop = messages.scrollHeight;
-    send.disabled = chat.busy;
-    send.textContent = chat.busy ? 'Denkt …' : 'Senden';
+    send.disabled = chat.busy && !!chat.stop;
+    send.textContent = chat.busy ? 'Stopp' : 'Senden';
   }
   function render() { renderTabs(); renderMessages(); }
 
+  const MAX_STEPS = 12;
+  /** One request: the model works in steps, and each step gets the results of the ones before, until it is done. */
+  async function runRequest(chat, question, steps) {
+    const run = { backedUp: false };
+    for (;;) {
+      const live = store.getData();
+      let insights = null;
+      try { insights = { ...assistantInsights(live), sync: await syncInfo() }; } catch (e) { console.error(e); }
+      const result = await api.assistant.plan({ question, history: chat.history.slice(), steps, data: { ...live, insights } });
+      if (chat.stop) return '';
+      if (result.kind !== 'plan') { chat.transcript.push({ type: 'assistant', text: result.text }); return result.text; }
+      const results = await applyPlanNow(result, run);
+      chat.transcript.push({ type: 'plan', plan: result, results });
+      steps.push(stepReport(result, results));
+      const n = results.filter((r) => !FAILED.has(r.verb)).length;
+      if (n) toast(`${n} ${n === 1 ? 'Änderung' : 'Änderungen'} übernommen`);
+      // `more` is missing when the server is older than the app: it would not understand the next step.
+      if (chat.stop || result.more === undefined || (!result.more && n === results.length)) return '';
+      if (steps.length >= MAX_STEPS) { chat.transcript.push({ type: 'notice', text: 'Nach 12 Schritten angehalten. Schreib «weiter», um fortzufahren.' }); return 'Stopped after 12 steps, the request may not be finished.'; }
+      render();
+    }
+  }
   const submit = async () => {
     const question = input.value.trim(), chat = currentChat();
     if (!question || chat.busy) return;
-    const firstQuestion = !chat.history.length;
-    chat.title = firstQuestion ? question.slice(0, 28) + (question.length > 28 ? '…' : '') : chat.title;
+    chat.title = !chat.history.length ? question.slice(0, 28) + (question.length > 28 ? '…' : '') : chat.title;
     chat.transcript.push({ type: 'user', text: question });
-    input.value = ''; chat.busy = true; render();
+    input.value = ''; chat.busy = true; chat.stop = false; render();
+    const steps = []; let text = '';
     try {
       if (!api?.assistant?.plan) throw new Error('Der Assistent ist nur in der Desktop-App verfügbar.');
-      const live = store.getData();
-      let insights = null;
-      try { insights = assistantInsights(live); } catch (e) { console.error(e); }
-      const result = await api.assistant.plan({ question, history: chat.history.slice(), data: { ...live, insights } });
-      chat.history.push({ role: 'user', content: question });
-      if (result.kind === 'plan') {
-        const results = await applyPlanNow(result);
-        chat.transcript.push({ type: 'plan', plan: result, results });
-        chat.history.push({ role: 'assistant', content: `Applied these changes: ${JSON.stringify(result)}` });
-        const n = results.filter((r) => !['missing', 'error'].includes(r.verb)).length;
-        toast(`${n} ${n === 1 ? 'Änderung' : 'Änderungen'} übernommen`);
-      } else {
-        chat.transcript.push({ type: 'assistant', text: result.text });
-        chat.history.push({ role: 'assistant', content: result.text });
-      }
-      trimHistory(chat);
+      text = await runRequest(chat, question, steps);
+      if (chat.stop) chat.transcript.push({ type: 'notice', text: 'Angehalten.' });
     } catch (error) {
-      chat.transcript.push({ type: 'error', text: error?.message || 'Assistent momentan nicht erreichbar' });
+      const message = String(error?.message || '').replace(/^Error invoking remote method '[^']*': (?:Error: )?/, '');
+      chat.transcript.push({ type: 'error', text: message || 'Assistent momentan nicht erreichbar' });
     } finally {
+      if (text || steps.length) {
+        const done = steps.map((x) => `Applied: ${x.summary}\n${JSON.stringify(x.results)}`).join('\n');
+        chat.history.push({ role: 'user', content: question }, { role: 'assistant', content: [text, done].filter(Boolean).join('\n').slice(0, 4000) });
+        trimHistory(chat);
+      }
       chat.busy = false; render();
       if (chat.id === activeChatId) input.focus();
     }
   };
-  send.addEventListener('click', submit);
+  send.addEventListener('click', () => { const chat = currentChat(); if (chat.busy) { chat.stop = true; render(); } else submit(); });
   input.addEventListener('keydown', (event) => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); submit(); } });
 
   api?.assistant?.getConfig?.().then((value) => {

@@ -172,8 +172,9 @@ html[data-platform="darwin"][data-style="bento"] .titlebar { padding-left: 84px;
 [data-style="aurora"] .assist-panel { border: 1px solid var(--glass-line); border-radius: var(--r-4); background: var(--glass); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); box-shadow: var(--glass-shadow); }
 [data-style="bento"] .assist-panel { margin: 0 28px 28px 0; border: 0; border-radius: var(--r-tile); background: var(--tile); }
 .assist-head { display: flex; align-items: center; gap: var(--s-2); height: var(--h-row); padding: 0 var(--s-2) 0 var(--s-4); border-bottom: 1px solid var(--line-soft); font-weight: 600; flex: none; }
-.assist-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
-.assist-body > .page { padding: var(--s-3); gap: var(--s-3); max-width: none; }
+/* The conversation scrolls, the message box stays in view. */
+.assist-body { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.assist-body > .page { flex: 1; min-height: 0; width: 100%; padding: var(--s-3); gap: var(--s-3); max-width: none; }
 .assist-body .page-head { display: none; }
 .assist-body .assistant-panel { min-height: 0; flex: 1; border: 0; background: transparent; }
 .assist-panel:not([hidden]) { animation: assistIn var(--dur-settle) var(--ease-settle) both; }
@@ -829,6 +830,7 @@ html[data-platform="darwin"] .session-bar { padding-left: 80px; }
 .assistant-notice svg { flex: none; margin-top: 1px; }
 .assistant-panel { min-height: 540px; display: flex; flex-direction: column; }
 .assistant-messages { min-height: 0; flex: 1; padding: 20px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+.assistant-messages > * { flex: none; }
 .assistant-chatbar { display: flex; align-items: center; gap: 8px; padding: 9px 12px 0; overflow: hidden; }
 .assistant-chat-tabs { min-width: 0; flex: 1; display: flex; gap: 6px; overflow-x: auto; }
 .assistant-chat-tab { max-width: 190px; padding: 7px 11px; border: 1px solid transparent; border-radius: var(--r-2); background: transparent; color: var(--muted); font: inherit; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: default; }

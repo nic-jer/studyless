@@ -292,7 +292,7 @@ function registerIpc() {
     if (!cfg.baseURL || !cfg.model || !key) throw new Error('Assistent konfigurieren: API-Adresse, Modell und Schlüssel erforderlich');
     try {
       const { requestPlan } = require('./assistant');
-      return await requestPlan({ ...cfg, key, question: input?.question, history: input?.history, data: input?.data, deviceId: storage.deviceId(), development: !app.isPackaged });
+      return await requestPlan({ ...cfg, key, question: input?.question, history: input?.history, steps: input?.steps, data: input?.data, deviceId: storage.deviceId(), development: !app.isPackaged });
     } catch (e) { throw new Error(e.safeMessage || 'Assistent momentan nicht erreichbar'); }
   });
 

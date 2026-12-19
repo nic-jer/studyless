@@ -6,6 +6,7 @@ import { ACCENTS, STYLES, getAccent, setAccent, isCustomAccent, getStyle, setSty
 import { colorPicker } from './colorpicker.js';
 import { LANGS, getLang, setLang } from '../lib/i18n.js';
 import { calendarSection } from './calendarSettings.js';
+import { soundOn, setSoundOn, playDone } from '../lib/sound.js';
 
 /** Live miniature of a style in the current mode: it carries its own data-style / data-theme, so tokens.css styles it. */
 export const stylePreview = (id) => h('span', { class: 'sp', 'data-style': id, 'data-theme': document.documentElement.dataset.theme || 'dark', 'aria-hidden': 'true' },
@@ -54,6 +55,9 @@ export function mount(params = {}) {
   const studyWindow = h('div', { class: 'set-window' }, winStart, h('span', { class: 'small' }, 'bis'), winEnd);
   const boost = h('button', { type: 'button', class: 'switch', role: 'switch', 'aria-checked': String(!!s.quizBoost), 'aria-label': 'Falsche Quizantworten früher fällig',
     onClick: () => { const v = boost.getAttribute('aria-checked') !== 'true'; boost.setAttribute('aria-checked', String(v)); set({ quizBoost: v }); } });
+
+  const sound = h('button', { type: 'button', class: 'switch', role: 'switch', 'aria-checked': String(soundOn()), 'aria-label': 'Ton am Ende einer Sitzung',
+    onClick: () => { const v = !soundOn(); setSoundOn(v); sound.setAttribute('aria-checked', String(v)); if (v) playDone(); } });
 
   const themeSeg = segmented([{ value: 'system', label: 'System' }, { value: 'light', label: 'Hell' }, { value: 'dark', label: 'Dunkel' }], s.theme, (v) => set({ theme: v }));
 
@@ -227,6 +231,7 @@ export function mount(params = {}) {
         row('Primärakzent', 'Auswahl, Fortschritt, Fokus.', swatches),
         row('Sekundärakzent', 'Verläufe, Aurora-Licht, Pausen.', h('div', { class: 'set-stack' }, swatches2, accentPreview)),
         ...auroraRows,
+        row('Ton am Ende einer Sitzung', 'Pro Gerät, leise.', sound),
         row('Sprache', null, langSeg)),
       calendarSection(row, section),
       section('Lernen',

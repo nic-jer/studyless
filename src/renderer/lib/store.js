@@ -115,7 +115,23 @@ function tombstone(type, id) {
 }
 
 /** Mark dirty and notify subscribers (views re-render). */
-export function commit(reason) { markDirty(); notify(reason); }
+export function commit(reason) {
+  if (batchReasons) { batchReasons.add(reason); return; }
+  markDirty(); notify(reason);
+}
+let batchReasons = null;
+/** Run several changes as one commit (each commit compares the whole profile). If one throws or the log rejects the
+ *  result, none of them stays. */
+export function batch(fn) {
+  if (batchReasons) return fn();
+  const before = lastObserved || structuredClone(data);
+  const reasons = batchReasons = new Set();
+  let out;
+  try { out = fn(); batchReasons = null; if (reasons.size) markDirty(); }
+  catch (e) { batchReasons = null; data = structuredClone(before); throw e; }
+  reasons.forEach(notify);
+  return out;
+}
 
 export function replaceData(next) {
   const profile = data?.profile;

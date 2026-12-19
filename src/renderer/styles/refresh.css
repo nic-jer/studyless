@@ -249,13 +249,14 @@ button.ex-fact:hover { background: var(--hover); }
 [data-style="bento"] .tile { transition: transform var(--dur-snappy) var(--ease-snappy), box-shadow var(--dur-fast), background var(--dur-fast); }
 [data-style="bento"][data-theme="light"] .tile.clickable:hover { box-shadow: 0 10px 30px -18px var(--c-shade); }
 [data-style="bento"] .tile-label { font-weight: 500; }
+/* Shares of today's cards per exam: static and toned down towards the hero's text colour; the legend names them. */
+.td-stack, .td-stack-legend { --share: 45%; }
 .td-stack { display: flex; gap: 3px; height: 6px; margin-top: var(--s-4); max-width: 320px; }
-.td-stack > i { flex: var(--n) 1 0; min-width: 6px; border-radius: var(--r-pill); background: var(--c); transform-origin: left; animation: barGrow var(--dur-settle) var(--ease-settle) both; animation-delay: calc(var(--i) * 60ms); }
+.td-stack > i { flex: var(--n) 1 0; min-width: 6px; border-radius: var(--r-pill); background: color-mix(in oklab, var(--c) var(--share), var(--hero-ink)); }
 .td-stack-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; font-size: var(--fs-xs); color: var(--hero-muted); }
 .td-stack-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .td-stack-legend b { font-weight: 600; color: var(--hero-ink); font-variant-numeric: tabular-nums; }
-.td-stack-legend i { width: 7px; height: 7px; border-radius: 2px; background: var(--c); }
-[data-style="bento"][data-theme="dark"] .td-hero .td-stack > i { background: color-mix(in oklab, var(--c) 35%, var(--hero-ink)); }
+.td-stack-legend i { width: 7px; height: 7px; border-radius: 2px; background: color-mix(in oklab, var(--c) var(--share), var(--hero-ink)); }
 .set-row .accent-row { max-width: 540px; }
 @media (max-width: 560px) {
   .gx-kv { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; }

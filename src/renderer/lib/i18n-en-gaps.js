@@ -40,7 +40,12 @@ export default {
   'Nochmal üben': 'Practise again', 'Runde wiederholen': 'Repeat round',
   // 3.6: day-done celebration, card preview, back to where you were
   'Für heute erledigt!': 'Done for today!', 'Tagesziel erreicht!': 'Daily goal reached!', 'Für heute erledigt': 'Done for today',
-  'Alle fälligen Karten für heute sind durch.': 'Every due card for today is done.', 'Tippen zum Fortfahren': 'Tap to continue',
+  'Alle fälligen Karten für heute sind durch.': 'Every due card for today is done.',
+  'Arbeitet …': 'Working …', 'Hält an …': 'Stopping …', 'Stopp': 'Stop', 'Angehalten.': 'Stopped.', 'Abgelehnt': 'Declined', 'Geöffnet': 'Opened', 'Löschen abgelehnt': 'Deletion declined', 'Karten löschen?': 'Delete cards?',
+  'Kein Sync-Server verbunden': 'No sync server connected', 'Sync fehlgeschlagen': 'Sync failed',
+  'Prüfungen, Decks, Karten, Kalender, Wochenplan, Aufgaben, Lernzeit. Auch mehrere Schritte auf einmal.': 'Exams, decks, cards, calendar, timetable, tasks, study time. Several steps at once work too.',
+  'Nach 12 Schritten angehalten. Schreib «weiter», um fortzufahren.': 'Stopped after 12 steps. Write “continue” to go on.',
+  'Ton am Ende einer Sitzung': 'Sound at the end of a session', 'Pro Gerät, leise.': 'Per device, quiet.',
   'Tag Serie': 'day streak', 'Tage Serie': 'day streak', 'Rekord': 'Record', 'richtig': 'correct',
   'Vorschau': 'Preview', 'Kartenvorschau': 'Card preview', 'Vorherige Karte': 'Previous card', 'Nächste Karte': 'Next card',
   'Vorherige Karte (←)': 'Previous card (←)', 'Nächste Karte (→)': 'Next card (→)', '← → blättern': '← → browse', 'Esc schliessen': 'Esc to close',
@@ -48,6 +53,8 @@ export default {
 };
 
 export const patterns = [
+  [/^Der Assistent will (\d+) Karten samt Lernverlauf löschen\.$/, 'The assistant wants to delete $1 cards and their learning history.'],
+  [/^(\d+) weitere anzeigen$/, 'Show $1 more'],
   [/^(.+): alles Fällige geschafft\. Noch (\d+) in anderen Decks\.$/, '$1: everything due is done. $2 left in other decks.'],
   [/^alles Fällige geschafft\. Noch (\d+) in anderen Decks\.$/, 'Everything due is done. $1 left in other decks.'],
   [/^(\d+) wiederholen, (\d+) neu$/, '$1 to review, $2 new'],

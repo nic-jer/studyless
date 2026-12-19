@@ -231,8 +231,8 @@ const assistantData = (d = {}) => {
         if (key) sessionStorage.setItem(prefix + 'assistant-key', key);
         return { secureStorage: false, message: 'API-Key nur in diesem Browser-Tab gespeichert' };
       },
-      plan: ({ question, history, data }) => request('/dashboard/assistant/plan', {
-        method: 'POST', body: JSON.stringify({ question, history, data: assistantData(data), model: get('assistant-model'), key: sessionStorage.getItem(prefix + 'assistant-key') }),
+      plan: ({ question, history, steps, data }) => request('/dashboard/assistant/plan', {
+        method: 'POST', body: JSON.stringify({ question, history, steps, data: assistantData(data), model: get('assistant-model'), key: sessionStorage.getItem(prefix + 'assistant-key') }),
       }),
     },
     exportBackup: async (data) => { download('studyless-backup.json', JSON.stringify(data, null, 2)); return true; },

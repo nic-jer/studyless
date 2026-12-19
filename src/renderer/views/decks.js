@@ -1,12 +1,11 @@
 // "Decks" — deck list, card browser, and the new card / new deck / edit dialogs.
 import { h, isMod, shortcut, cardField, renderCardField, htmlToEditable, editableToHtml, plainText } from '../lib/render.js';
 import * as store from '../lib/store.js';
-import { countsByDeck } from '../lib/queue.js';
+import { countsByDeck, countsByExam, newTodayByDeck, isExamOver } from '../lib/queue.js';
 import { dayNumber, startOfDayMs, formatDateDe } from '../lib/dates.js';
 import { icon, dot, nav, openDialog, openMenu, select, field, toast, emptyState, segmented, pageHead, readinessMini, readinessTitle } from './ui.js';
 import { shortDeckName, sortedExams, examName, examById, deckExam, deckById, nearestExam, examDaysLeft, cardsOfDeck, dayStartOf, deckColor, readinessFor, countdownShort, isSoon } from './calc.js';
 import { isoShort } from './today.js';
-import { countsByExam } from '../lib/queue.js';
 import { colorPicker } from './colorpicker.js';
 import { openCardPreview } from './cardPreview.js';
 
@@ -179,11 +178,8 @@ export function openDeckDialog({ deck = null, focus = 'name' } = {}) {
   return dlg;
 }
 
-/** A deck is archived once the exam it belongs to is over. */
-export function isArchivedDeck(data, deck, now = Date.now()) {
-  const e = deckExam(data, deck);
-  return !!e && examDaysLeft(data, e, now) < 0;
-}
+/** A deck is archived once the exam it belongs to is over: its cards are no longer due (lib/queue.js). */
+export const isArchivedDeck = (data, deck, now = Date.now()) => isExamOver(data, deckExam(data, deck), now);
 let archiveOpen = false;
 
 // ---------------------------------------------------------------- browser state
@@ -192,10 +188,11 @@ const bs = { deckId: null, q: '', filter: 'all', limit: 100 };
 let browserOrigin = { deckId: null, page: null };
 const ORIGIN_LABEL = { decks: 'Decks', today: 'Heute', search: 'Suche', stats: 'Statistik', calendar: 'Prüfungen', quiz: 'Probeklausur' };
 
-function cardStatus(c, endMs, startDay, h24) {
+function cardStatus(c, endMs, startDay, h24, over = false) {
   if (c.suspended) return { label: 'Pausiert', due: '' };
   if (c.state === 'new') return { label: 'Neu', due: '' };
   const label = c.state === 'review' ? 'Wiederholung' : 'Lernen';
+  if (over) return { label, due: '' };
   if ((c.due ?? 0) < endMs) return { label, due: 'fällig' };
   const days = dayNumber(c.due, h24) - startDay;
   return { label, due: days === 1 ? 'morgen' : `in ${days} T` };
@@ -257,7 +254,9 @@ function mountList() {
   occlusion();
   const data = store.getData();
   const now = Date.now();
-  const counts = countsByDeck(data, now);
+  // Decks of one exam share its new cards per day: count each card once, so decks, groups, the filter and Heute add up.
+  const newToday = newTodayByDeck(data, now);
+  const counts = Object.fromEntries(Object.entries(countsByDeck(data, now)).map(([id, c]) => [id, { ...c, new: newToday[id] || 0 }]));
   const decks = [...data.decks].sort((a, b) => {
     const ea = deckExam(data, a)?.date || '9999'; const eb = deckExam(data, b)?.date || '9999';
     return ea.localeCompare(eb) || a.name.localeCompare(b.name, 'de', { numeric: true });
@@ -402,7 +401,7 @@ export function openMixDialog() {
   const now = Date.now();
   const counts = countsByExam(data, now);
   const keysWithDecks = new Set(data.decks.map((d) => (d.examId && data.exams.some((e) => e.id === d.examId) ? d.examId : 'none')));
-  const items = sortedExams(data).filter((e) => keysWithDecks.has(e.id) && examDaysLeft(data, e, now) >= -7).map((e) => ({ key: e.id, exam: e, c: counts[e.id] }));
+  const items = sortedExams(data).filter((e) => keysWithDecks.has(e.id) && examDaysLeft(data, e, now) >= 0).map((e) => ({ key: e.id, exam: e, c: counts[e.id] }));
   if (keysWithDecks.has('none')) items.push({ key: 'none', exam: null, c: counts.none });
   if (!mixSelected) mixSelected = new Set(items.filter((i) => i.c.due + i.c.new > 0).map((i) => i.key));
   mixSelected = new Set([...mixSelected].filter((k) => items.some((i) => i.key === k)));
@@ -469,11 +468,13 @@ function mountBrowser(params) {
   const hr = dayStartOf(data);
   const startDay = dayNumber(now, hr);
   const endMs = startOfDayMs(startDay + 1, hr);
+  const over = isArchivedDeck(data, deck, now);
+  const isDue = (c) => !over && !c.suspended && c.state !== 'new' && (c.due ?? 0) < endMs;
   const all = cardsOfDeck(data, deck.id);
   if (target) bs.limit = Math.max(bs.limit, all.indexOf(target) + 1);
   const cnt = {
     all: all.length,
-    due: all.filter((c) => !c.suspended && c.state !== 'new' && (c.due ?? 0) < endMs).length,
+    due: all.filter(isDue).length,
     new: all.filter((c) => !c.suspended && c.state === 'new').length,
     susp: all.filter((c) => c.suspended).length,
     star: all.filter((c) => c.starred).length,
@@ -513,7 +514,7 @@ function mountBrowser(params) {
   const panel = h('section', { class: 'panel' }, h('div', { class: 'card-head' }, h('span', null, 'Vorderseite'), h('span', null, 'Rückseite'), h('span', null, 'Status'), h('span')), list);
 
   function matches(c) {
-    if (bs.filter === 'due' && !(!c.suspended && c.state !== 'new' && (c.due ?? 0) < endMs)) return false;
+    if (bs.filter === 'due' && !isDue(c)) return false;
     if (bs.filter === 'new' && !(!c.suspended && c.state === 'new')) return false;
     if (bs.filter === 'susp' && !c.suspended) return false;
     if (bs.filter === 'star' && !c.starred) return false;
@@ -533,7 +534,7 @@ function mountBrowser(params) {
     }
     const preview = (c) => openCardPreview(rows, rows.indexOf(c), { deckName: deck.name, color: deckColor(data, deck) });
     rows.slice(0, bs.limit).forEach((c) => {
-      const st = cardStatus(c, endMs, startDay, hr);
+      const st = cardStatus(c, endMs, startDay, hr, over);
       const occ = c.kind === 'occlusion' && occlusionMod;
       const row = h('div', { class: `card-row ${c.suspended ? 'susp' : ''}${occ ? ' occ' : ''}${target === c ? ' hl' : ''}`, dataset: { cardId: c.id }, onDblclick: () => openEditCard(c.id) },
         occ ? h('div', { class: 'cr-text cr-occ', title: plainText(c.front) }, occlusionMod.occlusionThumb(c), h('span', null, plainText(c.front, 80)))

@@ -107,3 +107,11 @@ Add `--data-dir <dir>` after `mcp` to point the server at another profile.
 
 - `npm test` runs `test/cli.test.mjs` (commands, the log check, locking, import), `test/cli-sync.test.mjs` (sync against a real sync server) and `test/mcp.test.mjs` (the protocol over stdio).
 - `npm run test:cli-smoke` (or `npm run test:cli-smoke -- <path to a built app's executable>`) does a round trip with the real app: the CLI sets up a profile, the app opens it, writes are refused while the app runs, and the data is intact after it quits. 
+## The assistant inside the app
+
+The assistant panel (`Ctrl/⌘ J`) can do what the commands above do, on the data the open app holds: exams (with their own target retention), decks, cards, study settings, your name and syncing.
+It can also edit calendar events, the weekly timetable, tasks and study time, and read check-ins, mock exams and statistics.
+
+- **It works in steps.** Up to 200 changes per step and 12 steps per request. It gets the result of each step, including new ids and errors, before it plans the next one. **Stopp** ends the run after the current step.
+- **Before the first edit or deletion of a request** the app copies `data.json` to `data.pre-assistant-<time>.json` (the newest three are kept). Deleting more than 20 cards at once asks you first.
+- **Left out on purpose:** connecting a sync server (its token would go to the AI provider) and reading files. For an import the assistant opens the import dialog and you pick the file.

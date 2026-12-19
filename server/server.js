@@ -337,7 +337,7 @@ function createServer({ dbPath, host = '127.0.0.1', port = 8787, db: suppliedDb,
       try {
         const body = await readBody(req);
         if (typeof body?.key !== 'string' || body.key.length < 20 || body.key.length > 1000 || typeof body?.model !== 'string' || body.model.length > 200 || !body.data || typeof body.data !== 'object') return send(res, 400, { error: 'invalid request' });
-        const plan = await requestPlan({ provider: 'OpenAI', baseURL: 'https://api.openai.com', model: body.model, key: body.key, question: body.question, data: body.data, history: body.history, development: false });
+        const plan = await requestPlan({ provider: 'OpenAI', baseURL: 'https://api.openai.com', model: body.model, key: body.key, question: body.question, data: body.data, history: body.history, steps: body.steps, development: false });
         return send(res, 200, plan);
       } catch (error) { return send(res, error.status || 400, { error: error.safeMessage || error.message || 'assistant unavailable' }); }
     }

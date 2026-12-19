@@ -344,7 +344,8 @@ function graphit(m, data, now) {
 }
 
 // ---------------------------------------------------------------- Aurora: widgets on glass, like a desktop OS
-function donut(parts, size = 148, stroke = 14) {
+/** Shares of today's cards as a still ring. Flat ends and a real gap: round caps made small shares run into each other. */
+function donut(parts, size = 148, stroke = 11) {
   const NS = 'http://www.w3.org/2000/svg';
   const s = document.createElementNS(NS, 'svg');
   s.setAttribute('viewBox', `0 0 ${size} ${size}`); s.setAttribute('width', size); s.setAttribute('height', size); s.setAttribute('class', 'au-donut');
@@ -352,11 +353,11 @@ function donut(parts, size = 148, stroke = 14) {
   const total = parts.reduce((a, p) => a + p.n, 0);
   let html = `<circle cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke-width="${stroke}" class="t"/>`;
   if (total) {
-    const gap = parts.length > 1 ? Math.min(10, c * 0.02) : 0;
+    const gap = parts.length > 1 ? 3 : 0;
     let acc = 0;
-    parts.forEach((p, i) => {
-      const len = Math.max(0, (p.n / total) * c - gap);
-      html += `<circle cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke-width="${stroke}" stroke-linecap="round" class="seg" style="--c:${p.color};--i:${i}" stroke-dasharray="${len} ${c - len}" stroke-dashoffset="${-acc}" transform="rotate(-90 ${cx} ${cx})"/>`;
+    parts.forEach((p) => {
+      const len = Math.max(1.5, (p.n / total) * c - gap);
+      html += `<circle cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke-width="${stroke}" class="seg" style="--c:${p.color}" stroke-dasharray="${len} ${c - len}" stroke-dashoffset="${-acc}" transform="rotate(-90 ${cx} ${cx})"/>`;
       acc += (p.n / total) * c;
     });
   }

@@ -18,6 +18,18 @@ export function examOfCard(data, card) {
   return (data.exams || []).find((e) => e.id === deck.examId) || null;
 }
 
+/**
+ * An exam is over once its study day has passed. Its decks are archived: they count nowhere as due or new and no plan
+ * includes them. On the exam day itself the cards still count. A deck linked to another exam (or to none) is live again.
+ */
+export function isExamOver(data, exam, nowMs = Date.now()) {
+  return overOn(exam, dayNumber(nowMs, hourOf(data)));
+}
+function overOn(exam, today) {
+  const day = exam?.date ? dayNumberFromISO(exam.date) : NaN;
+  return Number.isFinite(day) && day < today;
+}
+
 /** Shared per-call context: lookup maps, today's boundaries, new cards introduced today. */
 function makeCtx(data, nowMs) {
   const h = hourOf(data);
@@ -30,6 +42,7 @@ function makeCtx(data, nowMs) {
     startMs: startOfDayMs(today, h), endMs: startOfDayMs(today + 1, h),
     deckById, examById, cardById,
     introducedByDeck: new Map(), introducedByExam: new Map(),
+    over: new Set((data.exams || []).filter((e) => overOn(e, today)).map((e) => e.id)), // exams that have passed
   };
   for (const r of data.reviews || []) {
     if (r.prevState !== 'new' || r.ts < ctx.startMs || r.ts >= ctx.endMs) continue;
@@ -58,6 +71,7 @@ function examDayOfKey(ctx, key) {
 
 /** Daily new-card allowance for an exam key (see newLimitForExam). */
 function newLimit(ctx, key) {
+  if (ctx.over.has(key)) return 0;
   const introduced = ctx.introducedByExam.get(key) || 0;
   const max = maxNewOf(ctx.data);
   const examDay = examDayOfKey(ctx, key);
@@ -76,8 +90,8 @@ function newLimit(ctx, key) {
 /**
  * How many new cards may still be introduced today for an exam.
  * Exam in the future: ceil(remainingNew / max(1, daysLeft-1)) capped by settings.maxNewPerDay,
- * minus cards already introduced today. No exam / exam passed: settings.maxNewPerDay (20 if unset)
- * minus introduced today.
+ * minus cards already introduced today. No exam / exam today: settings.maxNewPerDay (20 if unset)
+ * minus introduced today. Exam passed: 0.
  * @param {object} data
  * @param {string|null} examId exam id, null or 'none'
  * @param {number} nowMs
@@ -90,7 +104,7 @@ export function newLimitForExam(data, examId, nowMs) {
 const emptyCounts = () => ({ due: 0, new: 0, learning: 0, total: 0, newToday: 0, newTotal: 0 });
 
 function isDueToday(ctx, c) {
-  return (c.state === 'review' || isLearning(c)) && (c.due ?? 0) < ctx.endMs;
+  return !ctx.over.has(examKeyOf(ctx, c)) && (c.state === 'review' || isLearning(c)) && (c.due ?? 0) < ctx.endMs;
 }
 
 function tally(ctx) {
@@ -168,6 +182,7 @@ const SIM_STEP_MS = 10 * 60000;
 /**
  * Deterministic forward simulation of the study load (answers every due card with "Gut", introduces
  * new cards by the daily limit exactly like the session does) using the real `schedule`.
+ * Cards of an exam that has passed leave the simulation the day after it.
  * Nothing is mutated; cards are copied on first touch.
  * @param {object} data
  * @param {number} nowMs
@@ -229,7 +244,8 @@ export function simulate(data, nowMs, { days, examKey = null, grade = 4, onDay =
     const dayN = today + i;
     const ts = i === 0 ? nowMs : startOfDayMs(dayN, h) + SIM_HOUR_MS;
     if (onDay) onDay(i, ts, cards);
-    const ids = buckets[i];
+    const live = (c) => { const e = info.get(c.deckId).examDay; return e === null || e >= dayN; };
+    const ids = buckets[i].filter((id) => live(cards.get(id)));
     perDay[i].count = ids.length;
     for (const id of ids) {
       let c = cards.get(id);
@@ -242,6 +258,7 @@ export function simulate(data, nowMs, { days, examKey = null, grade = 4, onDay =
     for (const [key, list] of newByKey) {
       if (!list.length) continue;
       const examDay = examDayOfKey(ctx, key);
+      if (examDay !== null && examDay < dayN) continue;
       let limit;
       if (i === 0) limit = newLimit(ctx, key);
       else if (examDay !== null && examDay > dayN) limit = Math.min(maxNew, Math.ceil(list.length / Math.max(1, examDay - dayN - 1)));
@@ -321,7 +338,7 @@ function interleave(reviews, news) {
 }
 
 /**
- * Learn-ahead queue (only built when nothing is due): learning and review cards that are not due yet, soonest first,
+ * Learn-ahead queue (only built when nothing is due): learning and review cards, soonest first,
  * and new cards past today's limit in creation order, interleaved 4:1 like a normal session, at most AHEAD_BATCH.
  */
 function aheadQueue(cards, nowMs) {
@@ -329,7 +346,7 @@ function aheadQueue(cards, nowMs) {
   const news = [];
   for (const c of cards) {
     if (c.state === 'new') news.push(c);
-    else if (isLearning(c) ? (c.due ?? 0) > nowMs : c.state === 'review') early.push(c);
+    else if (isLearning(c) || c.state === 'review') early.push(c);
   }
   early.sort((a, b) => (a.due ?? 0) - (b.due ?? 0) || (a.id < b.id ? -1 : 1));
   const ordered = news.map((c, i) => [c, i]).sort((a, b) => (a[0].createdAt ?? 0) - (b[0].createdAt ?? 0) || a[1] - b[1]).map((p) => p[0]);
@@ -349,6 +366,8 @@ export class Session {
    *   examIds may contain 'none' (or null) to select decks without an exam.
    *   ahead: when nothing is due, learn ahead instead of ending at once: the cards due soonest (learning and review
    *   cards whose due time has not come) and the new cards past today's limit, at most AHEAD_BATCH per round.
+   *   Cards of a passed exam are never due. They only come up ahead, and only when the scope holds nothing else
+   *   (an archived deck opened on purpose).
    *   Answers are scheduled normally, so FSRS sees an early review (short elapsed time, small stability gain).
    */
   constructor(data, { deckIds = null, examIds = null, mix = false, ahead = false, nowMs = Date.now() } = {}) {
@@ -378,7 +397,8 @@ export class Session {
     };
 
     this._pool = []; // learning cards, picked by due time
-    for (const c of cards) {
+    const live = cards.filter((c) => !ctx.over.has(examKeyOf(ctx, c)));
+    for (const c of live) {
       if (isLearning(c)) {
         // At session start only learning cards that are actually due: re-opening a deck right after
         // ending a session must not serve the cards that were just rated (learn-ahead applies in-session).
@@ -412,7 +432,7 @@ export class Session {
     const news = mix ? roundRobin(newLists) : newLists.flat();
     this._main = interleave(reviews, news);
     if (ahead && !this._pool.length && !this._main.length) {
-      this._main = aheadQueue(cards, nowMs);
+      this._main = aheadQueue(live.length ? live : cards, nowMs);
       this.ahead = this._main.length > 0;
     }
     this._total = this._pool.length + this._main.length;

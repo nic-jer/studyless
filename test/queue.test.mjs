@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  examOfCard, countsByDeck, countsByExam, newLimitForExam, newTodayByDeck, forecast, reviewsPerDay, Session,
+  examOfCard, isExamOver, countsByDeck, countsByExam, newLimitForExam, newTodayByDeck, forecast, reviewsPerDay, Session,
 } from '../src/renderer/lib/queue.js';
 import { dayNumber, startOfDayMs } from '../src/renderer/lib/dates.js';
 import { newCardFields } from '../src/renderer/lib/scheduler.js';
@@ -161,14 +161,14 @@ describe('newLimitForExam', () => {
     exam.date = '2026-10-07'; // daysLeft 1 -> /max(1,0)
     assert.equal(newLimitForExam(data, 'eA', NOW), 10);
   });
-  test('no exam / null / past exam / exam day -> maxNewPerDay minus introduced', () => {
+  test('no exam / null / exam day -> maxNewPerDay minus introduced; past exam -> none', () => {
     const data = makeData();
     for (let i = 0; i < 100; i++) addCard(data, 'dN');
     assert.equal(newLimitForExam(data, null, NOW), 40);
     assert.equal(newLimitForExam(data, 'none', NOW), 40);
     assert.equal(newLimitForExam(data, 'unknown-id', NOW), 40);
     data.exams[0].date = '2026-10-01';
-    assert.equal(newLimitForExam(data, 'eA', NOW), 40);
+    assert.equal(newLimitForExam(data, 'eA', NOW), 0);
     data.exams[0].date = '2026-10-06';
     assert.equal(newLimitForExam(data, 'eA', NOW), 40);
     data.reviews.push({ id: 'r', cardId: data.cards[0].id, ts: NOW - 5000, grade: 3, prevState: 'new' });
@@ -597,5 +597,64 @@ describe('learning ahead when nothing is due', () => {
     const data = makeData();
     addCard(data, 'dA', { suspended: true });
     assert.equal(new Session(data, { nowMs: NOW, ahead: true, deckIds: ['dA'] }).finished, true);
+  });
+});
+
+describe('exam is over', () => {
+  /** Exam A was yesterday: one due review, one due learning card, two new cards. Exam B is live with one due review. */
+  function pastData() {
+    const data = makeData();
+    data.exams[0].date = '2026-10-05';
+    addReview(data, 'dA', { id: 'oldReview', due: dayMs(-3) });
+    addLearning(data, 'dA', NOW - MIN, { id: 'oldLearning' });
+    addCard(data, 'dA', { id: 'oldNew1' }); addCard(data, 'dA', { id: 'oldNew2' });
+    addReview(data, 'dB', { id: 'live' });
+    return data;
+  }
+  test('over from the day after the exam, not on the exam day', () => {
+    const data = makeData();
+    const exam = (date) => ({ ...data.exams[0], date });
+    assert.equal(isExamOver(data, exam('2026-10-05'), NOW), true);
+    assert.equal(isExamOver(data, exam('2026-10-06'), NOW), false);
+    assert.equal(isExamOver(data, exam('2026-10-06'), new Date(2026, 9, 7, 3, 0).getTime()), false, 'the study day ends at 04:00');
+    assert.equal(isExamOver(data, exam('2026-10-06'), new Date(2026, 9, 7, 5, 0).getTime()), true);
+    assert.equal(isExamOver(data, null, NOW), false);
+  });
+  test('its cards count nowhere as due or new, their totals stay', () => {
+    const data = pastData();
+    const a = countsByExam(data, NOW).eA; const d = countsByDeck(data, NOW);
+    assert.deepEqual([a.due, a.new, a.total, a.newTotal], [0, 0, 4, 2]);
+    assert.deepEqual([d.dA.due, d.dA.new], [0, 0]);
+    assert.equal(d.dB.due, 1);
+    assert.deepEqual(newTodayByDeck(data, NOW), {});
+  });
+  test('a normal session leaves them out, also when it learns ahead afterwards', () => {
+    const data = pastData();
+    const s = new Session(data, { nowMs: NOW, ahead: true });
+    assert.deepEqual([s.ahead, s.stats.total, s.current().id], [false, 1, 'live']);
+    s.answer(5, NOW);
+    const next = new Session(data, { nowMs: NOW, ahead: true });
+    assert.equal(next.ahead, true);
+    assert.deepEqual(drain(next, 5), ['live'], 'learning ahead offers only live decks');
+  });
+  test('the archived deck can still be studied on purpose', () => {
+    const data = pastData();
+    assert.equal(new Session(data, { deckIds: ['dA'], nowMs: NOW }).finished, true);
+    const s = new Session(data, { deckIds: ['dA'], nowMs: NOW, ahead: true });
+    assert.equal(s.ahead, true);
+    assert.equal(s.stats.total, 4);
+  });
+  test('linking the deck to another exam brings its cards back', () => {
+    const data = pastData();
+    data.decks[0].examId = 'eB';
+    assert.equal(countsByDeck(data, NOW).dA.due, 2);
+  });
+  test('the forecast drops an exam once it has passed', () => {
+    const data = pastData();
+    assert.equal(forecast(data, 1, NOW)[0].count, 1);
+    const later = makeData();
+    addReview(later, 'dA', { due: dayMs(12) }); // due after exam A (in 9 days)
+    addReview(later, 'dB', { due: dayMs(12) });
+    assert.equal(forecast(later, 14, NOW)[12].count, 1);
   });
 });
